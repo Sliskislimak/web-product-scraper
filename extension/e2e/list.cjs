@@ -65,7 +65,7 @@ async function main() {
 
     await s.check('starting on another website asks: Clear and start leaves only this website', async () => {
       await shop.goto(A);
-      await until(async () => (await status(panel)).includes('products found'), { what: 'the first website read' });
+      await until(async () => (await status(panel)).includes('products found') && (await panel.evaluate(() => document.getElementById('page').textContent)) === A, { what: 'the first website read' });
       await runHere(false);
       await shop.goto(B);
       await until(async () => (await notice()).shown, { what: 'the notice' });
