@@ -40,7 +40,7 @@ export const siteSelectorsSchema = z
     /** Explicit image elements (img or a[href]) inside the gallery. */
     galleryImages: selectorSchema,
   })
-  .default({});
+  .prefault({});
 
 export const siteConfigSchema = z.object({
   /** Folder name under output/; derived from the first start URL host when omitted. */
@@ -84,7 +84,7 @@ export const siteConfigSchema = z.object({
       /** Read collections and products from the store's feeds (`products.json`, `/products/<handle>.js`); off for a shop whose shown prices differ (a discount app). */
       useStoreFeeds: z.boolean().default(true),
     })
-    .default({}),
+    .prefault({}),
 });
 
 export const limitsSchema = z
@@ -95,7 +95,7 @@ export const limitsSchema = z
     maxRequests: z.number().int().positive().default(5000),
     maxImagesPerProduct: z.number().int().positive().default(20),
   })
-  .default({});
+  .prefault({});
 
 export const politenessSchema = z
   .object({
@@ -110,7 +110,7 @@ export const politenessSchema = z
       .default('JewelleryScraper/0.1 (+authorized catalogue collection; contact site owner)'),
     timeoutMs: z.number().int().positive().default(30_000),
   })
-  .default({});
+  .prefault({});
 
 export const retrySchema = z
   .object({
@@ -122,7 +122,7 @@ export const retrySchema = z
     /** Stop the whole crawl after this many 429 responses even after backoff. */
     stopOn429After: z.number().int().positive().default(5),
   })
-  .default({});
+  .prefault({});
 
 export const imagesSchema = z
   .object({
@@ -140,7 +140,7 @@ export const imagesSchema = z
     /** Reject downloaded files smaller than this many bytes (guards against placeholders). */
     minBytes: z.number().int().nonnegative().default(1024),
   })
-  .default({});
+  .prefault({});
 
 export const renderSchema = z
   .object({
@@ -161,7 +161,7 @@ export const renderSchema = z
     /** Extension: scroll those rounds a screen at a time (photos that load only on screen) instead of jumping to the bottom. */
     readScrollSteps: z.boolean().default(false),
   })
-  .default({});
+  .prefault({});
 
 export const outputSchema = z
   .object({
@@ -169,7 +169,7 @@ export const outputSchema = z
     /** Write products.json / products.csv every N completed products so a stopped run keeps its data. */
     checkpointEvery: z.number().int().positive().default(25),
   })
-  .default({});
+  .prefault({});
 
 export const scraperConfigSchema = z
   .object({

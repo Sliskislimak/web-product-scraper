@@ -29,7 +29,7 @@ export const siteProfileSchema = z.object({
   version: z.literal(1).default(1),
   host: z.string().min(1).max(253).regex(/^[a-z0-9.-]+$/i),
   savedAt: z.number().int().nonnegative().default(0),
-  selectors: z.object(Object.fromEntries(PROFILE_SELECTOR_KEYS.map((k) => [k, selector.optional()])) as Record<ProfileSelectorKey, z.ZodOptional<typeof selector>>).default({}),
+  selectors: z.object(Object.fromEntries(PROFILE_SELECTOR_KEYS.map((k) => [k, selector.optional()])) as Record<ProfileSelectorKey, z.ZodOptional<typeof selector>>).prefault({}),
   productUrlPatterns: z.array(pattern).max(10).default([]),
   listingUrlPatterns: z.array(pattern).max(10).default([]),
   excludeUrlPatterns: z.array(pattern).max(20).default([]),
