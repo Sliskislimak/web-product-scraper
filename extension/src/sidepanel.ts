@@ -1199,7 +1199,8 @@ function renderProgress(s: CrawlState): void {
   $('run-download').hidden = s.running;
   $('progress-text').textContent = `added ${s.imported} · skipped ${s.skipped} · failed ${s.failed.length} · ${s.pages} listing page(s)`;
   $('progress-current').textContent = s.current ? `Now: ${s.current}` : '';
-  $('progress-failed').innerHTML = s.failed.slice(-5).map((f) => `${f.url}<br>&nbsp;&nbsp;${f.error}`).join('<br>');
+  // text nodes, not innerHTML: a failed address or error can come from the page being read
+  $('progress-failed').replaceChildren(...s.failed.slice(-5).flatMap((f, i) => [...(i ? [document.createElement('br')] : []), f.url, document.createElement('br'), `\u00a0\u00a0${f.error}`]));
   $('progress-message').textContent = s.message;
   $<HTMLButtonElement>('stop').disabled = !s.running;
   $<HTMLButtonElement>('start').disabled = s.running;
