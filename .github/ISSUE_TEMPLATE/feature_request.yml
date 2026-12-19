@@ -1,0 +1,18 @@
+name: Feature request
+description: Suggest an improvement or support for another shop platform
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like the extension to do?
+  - type: input
+    id: example
+    attributes:
+      label: Example shop address (for a new platform)
