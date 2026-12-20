@@ -1,11 +1,10 @@
 {
   "manifest_version": 3,
-  "default_locale": "en",
-  "name": "__MSG_appName__",
-  "version": "1.15.1",
-  "description": "__MSG_appDescription__",
+  "name": "Second Brain Shopper",
+  "version": "0.1.0",
+  "description": "Side Panel MV3 dla Unified Second Brain: koszyk Allegro, ekstrakcja bez AI (0 tokenów), Sito Zakupowe i Open WebUI.",
   "action": {
-    "default_title": "Open Web Product Scraper",
+    "default_title": "Otwórz Second Brain Shopper",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",
@@ -17,30 +16,34 @@
     "service_worker": "dist/background.js"
   },
   "permissions": [
-    "activeTab",
-    "scripting",
-    "storage",
     "sidePanel",
+    "storage",
+    "activeTab",
     "tabs",
-    "downloads",
-    "tabGroups",
-    "notifications",
-    "alarms", "unlimitedStorage"
+    "scripting",
+    "clipboardWrite"
   ],
   "host_permissions": [
     "http://127.0.0.1/*",
     "http://localhost/*"
   ],
+  "optional_host_permissions": [
+    "http://127.0.0.1/*",
+    "http://localhost/*",
+    "https://*.ts.net/*",
+    "https://*.allegro.pl/*",
+    "https://*/*"
+  ],
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
-  "optional_host_permissions": [
-    "https://*/*",
-    "http://*/*"
-  ],
   "side_panel": {
     "default_path": "sidepanel.html"
   }

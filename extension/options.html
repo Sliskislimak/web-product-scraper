@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Second Brain Shopper — Ustawienia</title>
+  <style>
+    :root {
+      --bg: #0B1120;
+      --card: #141B2D;
+      --border: #25304A;
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+      --accent: #3B82F6;
+      --ok: #22C55E;
+      --err: #EF4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px 18px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.45;
+    }
+    .wrap { max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
+    h1 { margin: 0 0 6px 0; font-size: 20px; }
+    h2 { margin: 0 0 10px 0; font-size: 15px; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+    label { font-size: 12px; font-weight: 600; color: var(--muted); }
+    input {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 13px;
+      width: 100%;
+    }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 9px 14px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--accent); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .btn.secondary { background: rgba(255,255,255,0.05); color: var(--text); }
+    .status { font-size: 13px; margin-top: 8px; min-height: 20px; }
+    .status.ok { color: #86EFAC; }
+    .status.err { color: #FCA5A5; }
+    .hidden { display: none !important; }
+    .mic-banner { border-color: #F59E0B; background: rgba(245, 158, 11, 0.10); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>🛍️ Second Brain Shopper — Konfiguracja</h1>
+      <div class="muted">Połączenie z Unified Second Brain (Staging / Produkcja), autoryzacja oraz Open WebUI (`:8448`).</div>
+    </div>
+
+    <div class="card mic-banner" id="micCard">
+      <h2>🎙️ Uprawnienie mikrofonu dla Side Panelu</h2>
+      <div class="muted" id="micHint">
+        Chrome nie wyświetla okna zgody na mikrofon bezpośrednio w Panelu Bocznym. Kliknij poniżej raz w tej karcie, aby odblokować ciągłe dyktowanie pl-PL dla całej wtyczki.
+      </div>
+      <div style="margin-top:10px; display:flex; gap:10px; align-items:center;">
+        <button type="button" class="btn" id="btnUnlockMic">🔓 Odblokuj mikrofon dla wtyczki</button>
+        <span id="micStatus" class="status" style="margin:0;"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>1. Backend Unified Second Brain</h2>
+      <div class="field">
+        <label for="secondBrainUrl">Adres URL serwera (Staging lub Produkcja)</label>
+        <input type="url" id="secondBrainUrl" placeholder="http://127.0.0.1:18765 lub https://second-brain-hub.tailbdc6f9.ts.net:8444" />
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label for="loginUser">Login (do pobrania tokenu sesji)</label>
+          <input type="text" id="loginUser" autocomplete="username" placeholder="np. admin" />
+        </div>
+        <div class="field">
+          <label for="loginPass">Hasło (nie jest zapisywane)</label>
+          <input type="password" id="loginPass" autocomplete="current-password" placeholder="••••••••" />
+        </div>
+      </div>
+      <div style="margin-bottom:12px; display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn secondary" id="btnLogin">🔑 Zaloguj i pobierz token</button>
+      </div>
+
+      <div class="field">
+        <label for="authToken">Token Bearer (zapisany w chrome.storage.local)</label>
+        <input type="password" id="authToken" placeholder="opcjonalnie przy lokalnym trybie bez REQUIRE_AUTH" />
+      </div>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn" id="btnTestConn">🔌 Testuj połączenie &amp; Nadaj uprawnienie hosta</button>
+      </div>
+      <div id="connStatus" class="status"></div>
+    </div>
+
+    <div class="card">
+      <h2>2. Open WebUI (`:8448`)</h2>
+      <div class="field">
+        <label for="openWebuiUrl">Adres Open WebUI</label>
+        <input type="url" id="openWebuiUrl" placeholder="https://second-brain-hub.tailbdc6f9.ts.net:8448" />
+      </div>
+      <div class="field">
+        <label for="openWebuiFolderId">ID folderu „Zakupy / Sito” (opcjonalnie)</label>
+        <input type="text" id="openWebuiFolderId" placeholder="np. uuid folderu z /folders/<id>" />
+      </div>
+      <button type="button" class="btn" id="btnSaveAll">💾 Zapisz ustawienia</button>
+      <div id="saveStatus" class="status"></div>
+    </div>
+  </div>
+  <script src="dist/options.js"></script>
+</body>
+</html>

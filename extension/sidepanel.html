@@ -1,900 +1,244 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="pl">
 <head>
-<meta charset="utf-8">
-<title>Web Product Scraper</title>
-<style>
-  /* Hallmark · checked: 2026-11-02 · genre: modern-minimal (inferred) · shape: app screen · theme: brand (the panel's own greys, ink and gold)
-   * critique: P4 H5 E4 S4 R5 V3 · weakest: V, the review ledger reuses the panel's group-and-hairline recipe on purpose so Reviews reads as the same tool
-   * redesign: full, the Reviews screens only (steps 1 to 4 in Reviews mode) · panel-wide: sentence-case labels, press feedback, overflow-x clip
-   * dismissed 40 · the empty stars sit under 3:1 by design; the filled stars carry the rating at 5.4:1 and every rating is read out as "4 out of 5 stars"
-   * finish-review: subagent · 8 findings · 8 resolved (one after a second fix: the carousel arrows moved above the cards) · gap: none
-   * built: the project · v2.0.0 */
-  /* 1.9.0: a quiet panel. Neutral greys, white cards with hairlines, one dark button, gold only for small accents;
-     four views (This page, Scrape settings, List, Settings) instead of one long page. */
-  :root { --bg: #f7f7f5; --card: #fff; --ink: #1c1b19; --mute: #5f5c57; --faint: #8c8984; --line: #e7e5e1; --line-2: #efeeeb; --field: #e2e0dc; --hover: #f3f2ef; --accent: #8a6417; --accent-soft: #f6f0e2; --ok: #1f6f5c; --err: #b3261e; --warn: #c27c0e; --star: #8a6417; --star-off: #dcd8d0; --ease-out: cubic-bezier(.23, 1, .32, 1); --dur-micro: 120ms; --dur-short: 200ms; --r: 10px; --h: 36px; }
-  * { box-sizing: border-box; }
-  [hidden] { display: none !important; }
-  html { background: var(--bg); overflow-x: clip; }
-  body { margin: 0; overflow-x: clip; min-height: 100vh; display: flex; flex-direction: column; font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
-  body.window { font-size: 14px; }
-  a { color: var(--accent); }
-  .muted, .hint { color: var(--mute); }
-  .hint { font-size: 12px; line-height: 1.4; }
-  .ok { color: var(--ok); } .err, .hint.err { color: var(--err); }
-  .nowrap { white-space: nowrap; }
-
-  /* header, tabs */
-  .top { position: sticky; top: 0; z-index: 6; background: var(--card); }
-  .bar-h { display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 6px 0 14px; border-bottom: 1px solid var(--line); }
-  .bar-h img { width: 20px; height: 20px; border-radius: 5px; }
-  .bar-h h1 { flex: 1; margin: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .icon-btn { width: 36px; height: 36px; min-height: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: var(--mute); cursor: pointer; }
-  .icon-btn:hover { background: var(--hover); color: var(--ink); }
-  .icon-btn svg { width: 18px; height: 18px; }
-  /* 1.12.0: Products or Reviews, above the steps; each mode shows only its own parts */
-  body[data-what="reviews"] .only-products, body:not([data-what="reviews"]) .only-reviews { display: none !important; }
-  .what-top { margin: 8px 12px 6px; }
-  /* the review ledger: each product a head with its rating as a figure, then its reviews as rows parted by hairlines.
-     The rows stay siblings of the head (the list is flat), so the box is drawn on each run of rows. */
-  .rgroup { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 20px 2px 8px; }
-  .rgroup:first-child { margin-top: 4px; }
-  .rgroup b { flex: 1 1 auto; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .fig { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .rgroup .muted { flex: none; font-size: 12px; }
-  .rcard { padding: 12px 14px; background: var(--card); border: solid var(--line); border-width: 0 1px 1px; border-bottom-color: var(--line-2); }
-  .rgroup + .rcard { border-top-width: 1px; border-radius: var(--r) var(--r) 0 0; }
-  .rcard:not(:has(+ .rcard)) { border-bottom-color: var(--line); border-bottom-left-radius: var(--r); border-bottom-right-radius: var(--r); }
-  .rhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
-  .rhead b { min-width: 0; font-weight: 600; overflow-wrap: break-word; }
-  .stars { flex: none; color: var(--star); font-size: 12px; letter-spacing: 1px; } .stars .off { color: var(--star-off); }
-  .rtext { margin: 4px 0 0; white-space: pre-line; overflow-wrap: break-word; }
-  .rtext.clamp { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-  button.rmore { min-height: 32px; padding: 0; background: none; color: var(--accent); font-size: 12px; font-weight: 600; }
-  button.rmore:hover:not(:disabled) { background: none; text-decoration: underline; }
-  .rmeta { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 6px; font-size: 12px; color: var(--mute); } .rmeta .vf { color: var(--ok); }
-  .rphotos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-  .rphotos a { display: block; border-radius: 6px; }
-  .rphotos img { display: block; width: 48px; height: 48px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); background: var(--line-2); transition: border-color var(--dur-micro) var(--ease-out); }
-  @media (hover: hover) { .rphotos a:hover img { border-color: var(--faint); } }
-  .rempty { padding: 16px 2px; } .rempty b { display: block; font-size: 14px; } .rempty p { margin: 4px 0 12px; color: var(--mute); }
-  #rstars { flex-wrap: wrap; } #rstars button { flex: 1 0 auto; white-space: nowrap; }
-  #rstars .n { margin-left: 5px; font-weight: 400; color: var(--faint); font-variant-numeric: tabular-nums; }
-  #rstars button.on .n { color: var(--mute); }
-  /* a review read since the last look rises into place: 200ms, 30ms apart, ten at most (300ms in all); it keeps a soft
-     gold tint a moment longer (held, then faded over 700ms in all: a colour, not motion) so the new ones stand out */
-  .rcard.in { animation: rin var(--dur-short) var(--ease-out) backwards, rtint 700ms ease backwards; }
-  @keyframes rin { from { opacity: 0; transform: translateY(6px); } }
-  @keyframes rtint { 0%, 35% { background-color: var(--accent-soft); } }
-  @keyframes rfade { from { opacity: 0; } }
-  .stepbar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0 6px; border-bottom: 1px solid var(--line); }
-  .stepbar button { height: 58px; min-height: 0; padding: 0 2px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--mute); font-weight: 500; font-size: 12px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; white-space: nowrap; }
-  .stepbar .c { min-height: 15px; font-size: 11px; font-weight: 400; color: var(--faint); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-  .stepbar button.done .n { background: var(--ok); border-color: var(--ok); color: transparent; position: relative; }
-  .stepbar button.done .n::after { content: "✓"; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 11px; }
-  .stepbar button:hover { color: var(--ink); background: var(--hover); }
-  .stepbar button:hover .n { border-color: var(--ink); color: var(--ink); }
-  .stepbar button[aria-selected="true"]:hover .n { color: #fff; }
-  .stepbar .n { width: 20px; height: 20px; flex: none; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--field); font-size: 11px; font-weight: 600; color: var(--mute); }
-  .stepbar button[aria-selected="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
-  .stepbar button[aria-selected="true"] .n { background: var(--ink); border-color: var(--ink); color: #fff; }
-  /* step 4 (1.10.2): the files as rows in two groups; the open one is marked on its left edge */
-  .formats .sub { margin: 4px 2px 6px; }
-  .formats .share + .hint + .sub, .formats .share + .sub { margin-top: 14px; }
-  .dl { overflow: hidden; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); }
-  .fmt { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 9px 12px; background: transparent; color: var(--ink); border: 0; border-top: 1px solid var(--line-2); border-radius: 0; font-weight: 400; text-align: left; }
-  .fmt:first-child { border-top: 0; }
-  .fmt::after { content: ""; width: 7px; height: 7px; margin-right: 4px; border-right: 1.5px solid var(--faint); border-bottom: 1.5px solid var(--faint); transform: rotate(-45deg); }
-  .fmt:hover:not(:disabled) { background: var(--hover); }
-  .fmt.on { background: var(--hover); box-shadow: inset 3px 0 0 var(--ink); }
-  .fmt.on::after { transform: rotate(45deg); }
-  .fmt .t b { display: block; font-weight: 600; }
-  .fmt .t span { font-size: 12px; color: var(--mute); }
-  .ico { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font-size: 10px; font-weight: 700; background: var(--line-2); color: #3f3d39; }
-  .ico.xl { background: #e6f1ee; color: var(--ok); } .ico.gold { background: var(--accent-soft); color: var(--accent); }
-  .formats .share { display: flex; gap: 8px; margin-top: 8px; }
-  .formats .share button { white-space: nowrap; padding: 0 10px; }
-  body[data-view="download"] #run-download { display: none; }
-  .formats .share button { flex: 1; }
-  .formats .hint:empty { display: none; }
-  .formats .hint { margin-top: 6px; }
-  .pill { min-width: 18px; padding: 0 6px; border-radius: 9px; background: var(--line-2); color: #3f3d39; font-size: 11px; font-weight: 600; line-height: 18px; text-align: center; }
-  .pill:empty { display: none; }
-  .subbar { display: flex; align-items: center; gap: 4px; height: 52px; padding: 0 14px 0 4px; border-bottom: 1px solid var(--line); }
-  .subbar h2 { margin: 0; font-size: 15px; font-weight: 600; }
-
-  /* the menu under ⋯ and the two footer menus */
-  details.menu { position: relative; }
-  details.menu > summary { list-style: none; cursor: pointer; }
-  details.menu > summary::-webkit-details-marker { display: none; }
-  .menu-pop { position: absolute; z-index: 30; min-width: 230px; padding: 6px; background: var(--card); border: 1px solid var(--field); border-radius: var(--r); box-shadow: 0 8px 24px rgba(28,27,25,.14); display: flex; flex-direction: column; }
-  .menu-pop.down { top: calc(100% + 4px); right: 0; }
-  .menu-pop.up { bottom: calc(100% + 6px); left: 0; }
-  .menu-pop.up.right { left: auto; right: 0; }
-  .menu-pop button, .menu-pop a { display: flex; align-items: center; width: 100%; min-height: 36px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--ink); font: inherit; font-weight: 400; text-align: left; text-decoration: none; cursor: pointer; }
-  .menu-pop button:hover, .menu-pop a:hover, .menu-pop button.on { background: var(--hover); }
-  .menu-pop .mh { padding: 8px 10px 4px; font-size: 12px; font-weight: 600; color: var(--mute); }
-  .menu-pop .mh + * { margin-top: 0; }
-  .menu-pop hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--line-2); }
-
-  /* status, notices, the run strip */
-  .notes { display: flex; flex-direction: column; gap: 8px; padding: 10px 14px 0; }
-  .notes:empty { display: none; }
-  .site { display: flex; align-items: center; gap: 6px; min-width: 0; }
-  .page { flex: 1; min-width: 0; font-size: 12px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #status { font-size: 12.5px; }
-  .allow, .notice, .runstrip, #continue-box { padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); font-size: 12.5px; }
-  .allow { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
-  .notice { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; border-color: #ead9b0; background: #fffaf0; }
-  .notice-actions { display: flex; gap: 6px; }
-  .runstrip { padding: 12px; }
-  .runstrip .rt { display: flex; align-items: center; gap: 10px; }
-  .runstrip .rt b { flex: 1; min-width: 0; font-size: 14px; }
-  .runstrip .ring { display: none; width: 30px; height: 30px; flex: none; border-radius: 50%; background: var(--ok); color: #fff; place-items: center; font-weight: 700; }
-  .runstrip .bar { margin: 10px 0 8px; }
-  .runstrip .meta { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--mute); }
-  .runstrip #progress-text, .runstrip #progress-current, .runstrip #progress-message { font-size: 12px; margin-top: 4px; }
-  .runstrip :is(#progress-text, #progress-current, #progress-message):empty { display: none; }
-  .runstrip.done .ring { display: grid; animation: pop .45s cubic-bezier(.3,1.6,.5,1); }
-  .runstrip.done .bar, .runstrip.done .meta, .runstrip.done #stop, .runstrip.done #progress-current, .runstrip.done #progress-text { display: none; }
-  .runstrip.done #progress-message { margin: 2px 0 0 40px; }
-  @keyframes pop { from { transform: scale(.2); } to { transform: scale(1); } }
-  .bar { height: 6px; background: var(--line-2); border-radius: 3px; overflow: hidden; }
-  .bar div { height: 100%; width: 0; background: var(--ink); border-radius: 3px; transition: width .5s ease; }
-  /* step 3: what changed since the last read; a count bumps when it grows */
-  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .stat { padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); }
-  .stat b { display: block; font-size: 18px; line-height: 1.1; font-variant-numeric: tabular-nums; }
-  .stat span { font-size: 12px; color: var(--mute); }
-  .stat.bump b { animation: bump .35s ease-out; }
-  @keyframes bump { 50% { transform: scale(1.25); color: var(--accent); } }
-  /* a row the run just added slides in */
-  .plist li.in { animation: slidein .45s cubic-bezier(.2,.8,.2,1); }
-  @keyframes slidein { from { opacity: 0; transform: translateY(-12px); background: var(--accent-soft); } to { opacity: 1; transform: none; } }
-  @media (prefers-reduced-motion: reduce) { .runstrip.done .ring, .stat.bump b, .plist li.in { animation: none; } .bar div { transition: none; } .rcard.in { animation: rfade var(--dur-short) ease backwards, rtint 700ms ease backwards; } }
-  .failed { max-height: 90px; overflow: auto; font-size: 11px; color: var(--err); word-break: break-all; }
-
-  /* views */
-  main { flex: 1; padding: 12px 14px 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-  .view { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-  .view > * { min-width: 0; }
-  .head { display: flex; align-items: flex-start; gap: 8px; }
-  .head > div { flex: 1; min-width: 0; }
-  .count { margin: 0; font-size: 15px; font-weight: 600; }
-  /* step 1: one card for the page (what it is, its page of the listing, how it is read) */
-  .pagecard { padding: 12px 6px 12px 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); }
-  .pagecard .fav { width: 32px; height: 32px; flex: none; border-radius: 8px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-weight: 700; }
-  .pagecard .fav:empty { display: none; }
-  .tags { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 4px; }
-  .tags:empty { display: none; }
-  .tags .tag { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 9px; background: var(--line-2); color: #3f3d39; }
-  .tags .tag.gold { background: var(--accent-soft); color: var(--accent); }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; }
-  .card > * + * { margin-top: 10px; }
-  .card-h { display: flex; align-items: center; gap: 8px; }
-  .revs { list-style: none; margin: 0; padding: 0; } .revs li { padding: 10px 0; border-top: 1px solid var(--line-2); }
-  .revs li:first-child { padding-top: 0; border-top: 0; } .revs li.muted { font-size: 12px; }
-  .ractions { justify-content: flex-start; } .ractions select { margin-right: auto; }
-  #export-status { flex: 1; min-width: 0; }
-  #downloads-reviews .dl + .sub { margin-top: 18px; }
-  .reviews-frame { width: 100%; height: 440px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); margin-top: 8px; }
-  .card-h h2, .card-h h3 { margin: 0; flex: 1; font-size: 13px; font-weight: 600; }
-  .sub { margin: 0 0 6px 2px; font-size: 12px; font-weight: 600; color: var(--mute); }
-
-  /* buttons: primary (ink), .plain (outlined), .quiet (text); one height */
-  button { min-height: var(--h); padding: 0 14px; border: 0; border-radius: 8px; background: var(--ink); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
-  button:where(:hover:not(:disabled)) { background: #33312d; } /* low priority: a button's own hover (steps, icons, menus) wins */
-  button.plain { background: var(--card); color: var(--ink); border: 1px solid var(--field); font-weight: 500; }
-  button.plain:hover:not(:disabled) { background: var(--hover); }
-  button.small { min-height: 30px; padding: 0 10px; font-size: 12px; }
-  button.quiet { min-height: 30px; padding: 0 8px; background: transparent; color: var(--accent); font-weight: 600; }
-  button.quiet:hover:not(:disabled) { background: var(--accent-soft); }
-  button:disabled { opacity: .45; cursor: default; }
-  /* press feedback: a button answers the press at once (a class's own transition replaces this one) */
-  button { transition: transform var(--dur-micro) var(--ease-out); }
-  button:active:not(:disabled) { transform: scale(.97); }
-  .fmt:active:not(:disabled), .menu-pop button:active:not(:disabled) { transform: scale(.99); }   /* full-width rows: a lighter press */
-  @media (prefers-reduced-motion: reduce) { button { transition: none; } button:active:not(:disabled) { transform: none; } }
-  .actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
-  .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
-
-  /* fields */
-  input[type=text], input[type=number], input[type=url], input[type=email], input[type=search], select, textarea { min-height: var(--h); padding: 6px 10px; border: 1px solid var(--field); border-radius: 8px; font: inherit; background: var(--card); color: var(--ink); }
-  input[type=number] { width: 100%; max-width: 96px; }
-  textarea { width: 100%; }
-  input:focus, select:focus, textarea:focus { outline: 2px solid #c9a95c; outline-offset: 0; border-color: #c9a95c; }
-  button:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid #c9a95c; outline-offset: 2px; }
-  input[type=checkbox], input[type=radio] { accent-color: var(--ink); }
-  .field { display: grid; grid-template-columns: 112px 1fr; gap: 8px 10px; align-items: center; }
-  .field b { color: var(--mute); font-weight: 500; font-size: 12px; }
-  .field input[type=text], .field input[type=url], .field input[type=email] { width: 100%; min-width: 0; }
-  label.check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
-  label.check input { margin-top: 2px; width: 16px; height: 16px; flex: none; }
-  label.check b { font-weight: 600; }
-  .field input.review { border-color: #c9a95c; background: #fffaf0; }
-
-  /* search, view switch, columns */
-  .viewbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .sbox { flex: 1 1 160px; min-width: 0; display: inline-flex; align-items: center; gap: 6px; height: var(--h); padding: 0 4px 0 10px; border: 1px solid var(--field); border-radius: 8px; background: var(--card); }
-  .sbox:focus-within { border-color: #c9a95c; }
-  .sbox-ic { display: inline-flex; flex: none; } .sbox-ic svg { width: 17px; height: 17px; fill: var(--faint); }
-  .sbox input { flex: 1; min-width: 0; height: 100%; min-height: 0; border: 0; padding: 0; background: transparent; }
-  .sbox input:focus { outline: none; }
-  .sbox input::-webkit-search-cancel-button { display: none; }
-  .vchip { display: inline-flex; align-items: center; gap: 5px; height: var(--h); padding: 0 10px 0 8px; border: 1px solid var(--field); border-radius: 8px; background: var(--card); color: var(--ink); font-weight: 500; }
-  .vchip:hover:not(:disabled) { background: var(--hover); }
-  .vchip svg { width: 17px; height: 17px; fill: var(--mute); }
-  .vchip.mode svg { width: 16px; height: 16px; fill: none; stroke: currentColor; }
-  .viewbar .vcount { flex-basis: 100%; font-size: 12px; color: var(--mute); }
-  .viewbar .vcount:empty { display: none; }
-  body:not(.table-mode) .table-only { display: none !important; }
-
-  /* the compact product list (default) */
-  .plist { list-style: none; margin: 0; padding: 0; }
-  .plist li { display: flex; align-items: center; gap: 12px; padding: 9px 8px 9px 12px; border-top: 1px solid var(--line-2); }
-  .plist li:first-child { border-top: 0; }
-  .plist li.picked { background: var(--accent-soft); }
-  .plist .th { width: 44px; height: 44px; flex: none; border-radius: 8px; background: #f1efec; object-fit: contain; }
-  .plist .tx { flex: 1; min-width: 0; }
-  .plist .nm { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .plist .mt { font-size: 12px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .plist .mt b { color: var(--ink); font-weight: 600; }
-  .plist .why { font-size: 12px; color: var(--accent); }
-  .plist .pr { flex: none; text-align: right; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .plist .pr s { display: block; font-weight: 400; font-size: 12px; color: var(--faint); }
-  .plist .pr:empty { display: none; }
-  .plist .tag { flex: none; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 8px; }
-  .plist .tag.chg-down { background: #e6f1ee; } .plist .tag.chg-up { background: #f7e8e7; } .plist .tag.chg-new { background: var(--accent-soft); }
-  .plist .rx { flex: none; width: 28px; height: 28px; min-height: 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--faint); font-size: 12px; font-weight: 400; }
-  .plist .rx:hover { background: var(--hover); color: var(--err); }
-  .plist .rx svg { width: 14px; height: 14px; fill: currentColor; }
-
-  /* the table (Table view) */
-  .grid { position: relative; overflow: auto; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); max-height: 420px; }
-  .grid.loading::before { content: ""; position: sticky; top: 0; left: 0; z-index: 3; display: block; height: 2px; margin-bottom: -2px; background: linear-gradient(90deg, transparent, var(--ink), transparent) no-repeat; background-size: 45% 100%; animation: bar-run 1.1s linear infinite; }
-  @keyframes bar-run { from { background-position: -60% 0; } to { background-position: 160% 0; } }
-  .grid table { border-collapse: separate; border-spacing: 0; font-size: 12.5px; white-space: nowrap; min-width: 100%; }
-  .grid th { position: sticky; top: 0; z-index: 1; height: 36px; padding: 0 10px; background: var(--card); border-bottom: 1px solid var(--line); text-align: left; font-size: 11px; font-weight: 600; color: var(--mute); }
-  .grid th .h { display: flex; align-items: center; gap: 2px; }
-  .grid th .sort { display: inline-flex; align-items: center; gap: 2px; cursor: pointer; user-select: none; }
-  .grid th .sort:hover, .grid th .sort.on { color: var(--ink); }
-  .grid th .sort svg { width: 13px; height: 13px; fill: currentColor; }
-  .grid th .fx.on { color: var(--accent); }
-  .grid th .fx.on::after { content: ""; position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px #fff; }
-  .grid td { height: 42px; padding: 6px 10px; border-bottom: 1px solid var(--line-2); max-width: 220px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
-  .grid tbody tr:last-child td { border-bottom: 0; }
-  .grid tbody tr:hover td { background: #fafaf8; }
-  .grid tbody tr.picked td { background: var(--accent-soft); }
-  .grid td.num { text-align: right; font-variant-numeric: tabular-nums; }
-  .chg-up { color: var(--err); white-space: nowrap; } .chg-down { color: var(--ok); white-space: nowrap; } .chg-new { color: var(--accent); font-weight: 600; }
-  .grid .tick { width: 34px; padding: 0 0 0 12px; }
-  .grid input[type=checkbox] { width: 15px; height: 15px; margin: 0; vertical-align: middle; cursor: pointer; }
-  .grid td.idx { color: var(--mute); white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .grid td.idx button { display: inline-grid; place-items: center; width: 22px; height: 22px; min-height: 0; padding: 0; margin-left: 2px; vertical-align: middle; border: 0; border-radius: 5px; background: transparent; color: var(--faint); cursor: pointer; opacity: 0; }
-  .grid td.idx button:first-of-type { margin-left: 6px; }
-  .grid td.idx button svg { width: 13px; height: 13px; fill: currentColor; }
-  .grid tbody tr:hover td.idx button, .grid tbody tr:focus-within td.idx button { opacity: 1; }
-  @media (hover: none) { .grid td.idx button { opacity: 1; } }
-  .grid td.idx .ed:hover { background: var(--hover); color: var(--ink); } .grid td.idx .rx:hover { background: var(--hover); color: var(--err); }
-  .grid td img { width: 34px; height: 34px; object-fit: cover; border-radius: 6px; display: block; background: #eee; }
-  .grid td.review { box-shadow: inset 2px 0 0 #c9a95c; }
-  .grid td.low { color: var(--accent); }
-  .list-box { overflow: hidden; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); }
-  .list-box.loading { box-shadow: inset 0 2px 0 var(--ink); }
-  .ib { position: relative; flex: none; width: 24px; height: 24px; min-height: 0; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--faint); cursor: pointer; }
-  .ib:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
-  .ib:disabled { opacity: .35; cursor: default; }
-  .ib svg { width: 16px; height: 16px; fill: currentColor; }
-  .sbox .clr { width: 22px; height: 22px; }
-  .sbox .clr svg { width: 13px; height: 13px; }
-  .empty-st { padding: 26px 16px; text-align: center; color: var(--mute); white-space: normal; }
-  .empty-st svg { width: 32px; height: 32px; fill: var(--faint); }
-  .empty-st .s { margin: 4px 0 10px; font-size: 12.5px; }
-  .pager { display: flex; align-items: center; justify-content: flex-end; gap: 2px; flex-wrap: wrap; font-size: 12px; color: var(--mute); }
-  .pager select { height: 28px; min-height: 0; margin-left: 4px; padding: 0 4px; }
-  .pager .range { margin: 0 6px 0 12px; font-variant-numeric: tabular-nums; }
-  .bulk { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 8px 6px 12px; background: var(--accent-soft); border-radius: 8px; font-size: 12.5px; }
-  .bulk input { margin: 0; }
-  .bulk .spacer { flex: 1; }
-  .undo { font-size: 12px; color: var(--mute); }
-  .badge { display: inline-block; padding: 0 6px; border-radius: 9px; font-size: 10px; font-weight: 600; color: #fff; vertical-align: middle; }
-  .badge.imported, .badge.collected { background: var(--ok); } .badge.skipped { background: #8a8378; } .badge.failed { background: var(--err); } .badge.review { background: #9a6f12; }
-  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
-  .dot.detail { background: var(--ok); } .dot.listing { background: #c9a95c; }
-  .src { color: var(--mute); font-size: 10px; margin-left: 4px; }
-
-  /* the filter and Columns box */
-  .filter-pop { position: absolute; z-index: 40; width: 248px; background: var(--card); border: 1px solid var(--field); border-radius: var(--r); box-shadow: 0 8px 24px rgba(28,27,25,.14); padding: 8px 10px 10px; font-size: 12.5px; }
-  .filter-pop .fp-h { padding: 4px 2px 8px; font-size: 12px; font-weight: 600; color: var(--mute); }
-  .filter-pop .fp-row { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
-  .filter-pop .fp-row input, .filter-pop .fp-row select { flex: 1; min-width: 0; height: 32px; min-height: 0; max-width: none; }
-  .filter-pop .fp-a { justify-content: flex-end; margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--line-2); }
-  .filter-pop .fp-links { gap: 10px; font-size: 12px; }
-  .filter-pop .link { min-height: 0; border: 0; background: none; padding: 0; color: var(--accent); font-size: 12px; font-weight: 600; }
-  .filter-pop .fp-list { max-height: 200px; overflow: auto; margin-bottom: 4px; }
-  .filter-pop .fp-list label { display: flex; gap: 8px; align-items: center; padding: 5px 6px; border-radius: 6px; cursor: pointer; }
-  .filter-pop .fp-list label:hover { background: var(--hover); }
-  .filter-pop .fp-list input { margin: 0; }
-  .filter-pop .fp-list label span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .filter-pop .hint { margin: 4px 2px 0; }
-
-  /* product page editing */
-  .images { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
-  .images label { position: relative; display: block; aspect-ratio: 1; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #fff; }
-  .images img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .images input { position: absolute; top: 3px; left: 3px; }
-  .images .pos { position: absolute; right: 3px; bottom: 2px; font-size: 10px; background: rgba(255,255,255,.85); padding: 0 4px; border-radius: 3px; }
-  .videos { font-size: 11px; }
-  .videos a { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .banner { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: var(--mute); }
-  .banner .i { display: none; }
-
-  /* scrape settings */
-  .group { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); }
-  .group > * { padding: 12px 14px; }
-  .group > * + * { border-top: 1px solid var(--line-2); }
-  .run { padding: 0; }
-  .run .q { padding: 12px 14px; border-top: 1px solid var(--line-2); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .run .q:first-child { border-top: 0; }
-  .run .q > b { font-weight: 600; }
-  /* 1.10.2: three page choices in one segmented control, the From / To boxes under them */
-  .seg { display: flex; border: 1px solid var(--field); border-radius: var(--r); overflow: hidden; background: var(--card); }
-  .seg:not(:has(> :not([hidden]))) { display: none; }
-  .seg button { flex: 1; min-width: 0; min-height: 34px; padding: 0 8px; border: 0; border-radius: 0; background: transparent; color: var(--mute); font-weight: 500; }
-  .seg button + button { border-left: 1px solid var(--field); }
-  .seg button:hover:not(.on) { background: var(--hover); color: var(--ink); }
-  .seg button.on { background: var(--line-2); color: var(--ink); font-weight: 600; }
-  .pages.range { margin-top: 8px; }
-  /* Quick or Full: two cards that say what each gives and how long it takes */
-  .choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .choice { position: relative; display: block; padding: 10px 10px 10px 32px; border: 1px solid var(--field); border-radius: var(--r); background: var(--card); cursor: pointer; }
-  .choice input { position: absolute; left: 10px; top: 12px; margin: 0; width: 15px; height: 15px; }
-  .choice b { display: block; font-weight: 600; }
-  .choice .muted { display: block; margin-top: 2px; font-size: 12px; line-height: 1.4; }
-  .choice .time { display: block; margin-top: 6px; font-size: 11px; color: var(--faint); }
-  .choice .time:empty { display: none; }
-  .choice:hover { background: var(--hover); }
-  .choice:has(input:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); background: var(--card); }
-  .choice:has(input:disabled) { opacity: .6; cursor: default; }
-  .run .q .hint { margin-top: 4px; }
-  .run .q label.check + label.check { margin-top: 8px; }
-  .run > label.check { padding: 12px 14px; border-top: 1px solid var(--line-2); }
-  .pages { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .pages input[type=number] { width: 64px; max-width: none; flex: none; }
-  #max-products { width: 76px; }
-  .quick { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-  .quick:not(:has(> :not([hidden]))) { display: none; }
-  .run-what { color: var(--mute); }
-  #repeat { min-width: 140px; }
-  details.fold > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; min-height: 24px; font-weight: 500; }
-  details.fold > summary::-webkit-details-marker { display: none; }
-  details.fold > summary::after { content: ""; margin-left: auto; width: 7px; height: 7px; border-right: 1.5px solid var(--faint); border-bottom: 1.5px solid var(--faint); transform: rotate(-45deg); transition: transform .15s; }
-  details.fold[open] > summary::after { transform: rotate(45deg); }
-  details.fold > summary .muted { font-size: 12px; font-weight: 400; }
-  details.fold[open] > * + * { margin-top: 10px; }
-  #list-urls { font: 12px/1.4 ui-monospace, Consolas, monospace; resize: vertical; }
-
-  /* teach this site + site profiles */
-  .rules { display: grid; gap: 2px; }
-  .rule { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 12px; padding: 4px 0; border-bottom: 1px solid var(--line-2); }
-  .rule b { color: var(--mute); font-weight: 500; }
-  .rule .val { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rule .val code { display: block; font-size: 10px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; }
-  .rule .btns { display: flex; gap: 4px; }
-  .rule .btns button { min-height: 26px; padding: 0 8px; }
-  .profile-edit textarea { min-height: 180px; font: 11px/1.35 ui-monospace, Consolas, monospace; }
-  .empty { color: var(--mute); font-size: 12px; padding: 4px 0; }
-
-  /* step 1: the list already has products */
-  .again { display: flex; align-items: center; gap: 8px; padding: 8px 6px 8px 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); font-size: 12.5px; color: var(--mute); }
-  .again span { flex: 1; }
-
-  /* list view: the check line, repeating runs, downloads */
-  .checks { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #3f3d39; }
-  .checks::before { content: ""; width: 8px; height: 8px; flex: none; border-radius: 4px; background: var(--warn); }
-  .checks.clean::before { background: var(--ok); }
-  .checks span { flex: 1; }
-  #watch-list .banner { padding: 8px 0; border-top: 1px solid var(--line-2); color: var(--ink); }
-  #watch-list .banner:first-child { border-top: 0; }
-  .preview { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; }
-  .preview > * + * { margin-top: 8px; }
-  .preview pre { margin: 0; font-size: 11px; max-height: 240px; overflow: auto; white-space: pre; }
-  .preview .grid { max-height: 240px; }
-  /* step 4 → Website: the shop colour and a sample of how it looks */
-  .swatches { display: flex; flex-wrap: wrap; gap: 8px 6px; align-items: center; min-width: 0; }
-  .sw { width: 22px; height: 22px; min-height: 0; border-radius: 50%; border: 2px solid var(--card); box-shadow: 0 0 0 1px var(--line); padding: 0; cursor: pointer; }
-  .sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ink); } .swatches .plain[aria-pressed="true"] { border-color: var(--ink); }
-  #site-color-hex { min-height: 0; height: 30px; }
-  #site-products { margin-top: 10px; }
-  .sp-list { list-style: none; margin: 8px 0 0; padding: 0; }
-  .sp-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) 84px; gap: 8px 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line-2); }
-  .sp-list li.off .sp-name, .sp-list li.off .sp-photos { opacity: .45; }
-  .sp-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
-  .sp-name b { margin-right: 6px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .sp-list input[type=number] { width: 84px; min-height: 30px; padding: 4px 8px; }
-  .sp-photos { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
-  .sp-photos button { width: 40px; height: 40px; min-height: 0; padding: 0; border-radius: 6px; overflow: hidden; background: var(--hover); box-shadow: 0 0 0 1px var(--line); }
-  .sp-photos img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .sp-photos button[aria-pressed="false"] img { opacity: .2; filter: grayscale(1); }
-  .sp-photos button.over img { opacity: .5; }
-  #site-color { width: 22px; height: 22px; padding: 0; border: 2px solid var(--card); border-radius: 50%; box-shadow: 0 0 0 1px var(--line); background: none; cursor: pointer; }
-  #site-color::-webkit-color-swatch-wrapper { padding: 0; } #site-color::-webkit-color-swatch { border: 0; border-radius: 50%; }
-  .site-sample { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; font-size: 12px; }
-  #site-sample-btn { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 999px; font-weight: 600; }
-  #site-sample-link { text-decoration: underline; text-underline-offset: 3px; }
-  .preview .files { font-size: 11px; max-height: 200px; overflow: auto; }
-  #preview-body > .row { flex-wrap: wrap; justify-content: flex-start; gap: 6px 14px; }
-  .preview .files div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-  /* settings */
-  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; font-size: 12.5px; }
-  .fields label { display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .set { display: flex; flex-direction: column; gap: 6px; }
-
-  /* the action bar at the bottom of a view */
-  .actionbar:has(details.menu[open]) { z-index: 7; }   /* an open menu here draws over the sticky top (taller since the Products | Reviews switch) */
-  .actionbar { position: sticky; bottom: 0; z-index: 5; display: flex; flex-direction: column; gap: 8px; padding: 10px 14px 14px; background: var(--card); border-top: 1px solid var(--line); }
-  .actionbar .plan { font-size: 12px; color: var(--mute); }
-  .actionbar .plan button { min-height: 0; padding: 0; background: none; color: var(--accent); font-weight: 600; }
-  .actionbar .plan button:hover { background: none; text-decoration: underline; }
-  .actionbar .btns { display: flex; gap: 8px; }
-  .actionbar .btns > * { flex: 1; min-width: 0; }
-  .actionbar .btns > #start, .actionbar .btns > #next-scrape { flex: 1.6; }
-  .actionbar button, .actionbar summary.btn { min-height: 42px; font-size: 13.5px; }
-  summary.btn { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; border-radius: 8px; font-weight: 600; }
-  summary.btn.plain { background: var(--card); color: var(--ink); border: 1px solid var(--field); font-weight: 500; }
-  summary.btn.plain:hover { background: var(--hover); }
-  summary.btn.primary { background: var(--ink); color: #fff; }
-  summary.btn.primary:hover { background: #33312d; }
-  summary.btn svg { width: 16px; height: 16px; }
-  body[data-view="page"] #start, body[data-view="scrape"] #export-page, body[data-view="scrape"] #next-scrape { display: none; }
-  body[data-view="page"] #estimate, #estimate:empty { display: none; }
-
-  /* dialog */
-  dialog#modal { border: 0; border-radius: 12px; padding: 18px 20px 16px; max-width: 420px; width: calc(100% - 40px); box-shadow: 0 12px 40px rgba(0,0,0,.22); color: var(--ink); }
-  dialog#modal::backdrop, dialog#product-dialog::backdrop { background: rgba(28,27,25,.35); }
-  dialog#product-dialog { border: 0; border-radius: 12px; padding: 18px 20px 16px; max-width: 460px; width: calc(100% - 24px); max-height: calc(100% - 24px); box-shadow: 0 12px 40px rgba(0,0,0,.22); color: var(--ink); }
-  dialog#product-dialog h3 { margin: 0 0 12px; font-size: 15px; }
-  .pd-photos { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
-  .pd-photos figure { position: relative; margin: 0; width: 56px; height: 56px; }
-  .pd-photos img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; box-shadow: 0 0 0 1px var(--line); }
-  .pd-photos button { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; min-height: 0; padding: 0; border-radius: 50%; font-size: 11px; line-height: 1; }
-  .plist .ed { flex: none; min-height: 0; border: 0; background: transparent; color: var(--faint); cursor: pointer; font-weight: 400; }
-  .plist .ed { width: 28px; height: 28px; padding: 0; border-radius: 6px; } .plist .ed svg { width: 15px; height: 15px; fill: currentColor; }
-  .plist .ed:hover { color: var(--ink); }
-  dialog#modal h3 { margin: 0 0 8px; font-size: 15px; }
-  dialog#modal p { margin: 0 0 14px; font-size: 13px; line-height: 1.45; white-space: pre-line; color: var(--mute); }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Second Brain Shopper</title>
+  <style>
+    :root {
+      --bg: #0B1120;
+      --card: #141B2D;
+      --border: #25304A;
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+      --accent: #3B82F6;
+      --ok: #22C55E;
+      --warn: #F59E0B;
+      --err: #EF4444;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      font-size: 13px;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 8px 10px;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+    }
+    .tabs { display: flex; gap: 6px; flex: 1; }
+    .tab-btn {
+      flex: 1;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .icon-btn {
+      padding: 7px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.04);
+      color: var(--text);
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .panel-body { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+    .card-title { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .pills { display: flex; flex-wrap: wrap; gap: 5px; }
+    .pill {
+      padding: 5px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.03);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pill.active { background: #1D4ED8; border-color: var(--accent); color: #fff; }
+    textarea, input[type="text"], select {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 12px;
+      font-family: inherit;
+    }
+    textarea { resize: vertical; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 7px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--accent);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn.secondary { background: rgba(255,255,255,0.05); color: var(--text); }
+    .btn.warn { background: rgba(245,158,11,0.18); border-color: var(--warn); color: #FDE047; }
+    .btn.danger { background: rgba(239,68,68,0.18); border-color: var(--err); color: #FCA5A5; }
+    .btn.mic-active { background: #DC2626; border-color: #EF4444; color: #fff; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .muted { color: var(--muted); font-size: 11px; }
+    .interim { color: #93C5FD; font-size: 11px; margin-top: 4px; font-style: italic; }
+    .hidden { display: none !important; }
+    .mode-opt {
+      display: flex; align-items: flex-start; gap: 7px; padding: 6px 8px;
+      border: 1px solid var(--border); border-radius: 8px; margin-bottom: 5px; cursor: pointer;
+      background: rgba(255,255,255,0.02);
+    }
+    .mode-opt input { width: auto; margin-top: 2px; }
+    .progress-track { width: 100%; height: 7px; background: var(--bg); border-radius: 999px; overflow: hidden; margin: 6px 0; }
+    .progress-fill { height: 100%; background: var(--ok); width: 0%; transition: width 0.25s; }
+    .badge { padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; border: 1px solid var(--border); }
+    .badge.pass { border-color: var(--ok); color: #86EFAC; background: rgba(34,197,94,0.12); }
+    .badge.needs_ai { border-color: var(--warn); color: #FDE047; background: rgba(245,158,11,0.12); }
+    .badge.rejected { border-color: var(--err); color: #FCA5A5; background: rgba(239,68,68,0.12); }
+    #owuiContainer { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+    .owui-bar { padding: 6px 8px; background: var(--card); border-bottom: 1px solid var(--border); display: flex; gap: 6px; flex-wrap: wrap; }
+    #owuiFrame { flex: 1; width: 100%; border: none; background: #0B1120; }
+  </style>
 </head>
-<body data-view="page">
-  <div class="top">
-    <div class="bar-h">
-      <img src="icons/icon32.png" alt="">
-      <h1>Web Product Scraper</h1>
-      <details class="menu" id="more-menu">
-        <summary class="icon-btn" aria-label="More" title="More"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></summary>
-        <div class="menu-pop down">
-          <button type="button" id="open-window">Open in a wide window</button>
-          <span id="report" hidden><a id="report-link" href="#" title="Opens an email to the developer in your own email app, with this page's address filled in. Nothing is sent unless you send it.">Site read wrong? Report it</a></span>
-        </div>
-      </details>
-      <button type="button" class="icon-btn" id="open-settings" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="15" cy="7" r="2.2" fill="#fff"/><circle cx="9" cy="17" r="2.2" fill="#fff"/></svg></button>
+<body>
+  <div class="topbar">
+    <div class="tabs">
+      <button type="button" class="tab-btn active" id="tabBtnSieve">🛍️ Sito &amp; Misja</button>
+      <button type="button" class="tab-btn" id="tabBtnOwui">💬 Open WebUI</button>
     </div>
-    <div class="seg what-top" id="what-seg" role="group" aria-label="What to scrape"><button type="button" id="what-products" class="on">Products</button><button type="button" id="what-reviews">Reviews</button></div>
-    <nav class="stepbar" role="tablist" aria-label="Steps" id="tabbar">
-      <button type="button" role="tab" id="tab-page" aria-selected="true" aria-controls="view-page"><span class="n">1</span><span class="l">Products</span><span class="c" id="c-page"></span></button>
-      <button type="button" role="tab" id="tab-scrape" aria-selected="false" aria-controls="view-scrape"><span class="n">2</span><span class="l">Scrape</span><span class="c" id="c-scrape"></span></button>
-      <button type="button" role="tab" id="tab-list" aria-selected="false" aria-controls="view-list"><span class="n">3</span><span class="l" id="l-list">List</span><span class="c" id="c-list"></span></button>
-      <button type="button" role="tab" id="tab-download" aria-selected="false" aria-controls="view-download"><span class="n">4</span><span class="l">Download</span><span class="c" id="c-download"></span></button>
-    </nav>
-    <div class="subbar" id="subbar" hidden>
-      <button type="button" class="icon-btn" id="view-back" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
-      <h2 id="subbar-title"></h2>
+    <button type="button" class="icon-btn" id="btnOpenOptions" title="Ustawienia">⚙️</button>
+  </div>
+
+  <!-- TAB 1: SITO & MISJA -->
+  <div class="panel-body" id="panelSieve">
+    <div class="card">
+      <div class="card-title">
+        <span>Kategoria</span>
+        <span id="scopeBadge" class="muted">Wykrywanie karty...</span>
+      </div>
+      <div class="pills" id="categoryPills">
+        <button type="button" class="pill active" data-cat="ubrania">Ubrania</button>
+        <button type="button" class="pill" data-cat="elektronika">Elektronika</button>
+        <button type="button" class="pill" data-cat="budowlane">Budowlane</button>
+        <button type="button" class="pill" data-cat="dom_agd">Dom/AGD</button>
+        <button type="button" class="pill" data-cat="inne">Inne</button>
+      </div>
+      <div style="margin-top:8px; display:flex; gap:6px; align-items:center;">
+        <select id="scopeSelect" style="flex:1;">
+          <option value="single">Bieżąca oferta (1 strona)</option>
+          <option value="cart">Cały koszyk Allegro</option>
+        </select>
+        <button type="button" class="icon-btn" id="btnRefreshTab" title="Odśwież wykrywanie karty">🔄</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Okno 1: Misja / Zadanie dla AI</span>
+        <button type="button" class="btn secondary" id="btnMicMission" style="padding:4px 8px; font-size:11px;">🎙️ Dyktuj</button>
+      </div>
+      <textarea id="missionPrompt" rows="3" placeholder="np. Wywal powyżej 220 zł, bez skinny, szukam wygodnych dresów do chodzenia po domu..."></textarea>
+      <div id="interimMission" class="interim hidden"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Okno 2: Mój produkt wzorcowy / Wymiary</span>
+        <button type="button" class="btn secondary" id="btnMicProfile" style="padding:4px 8px; font-size:11px;">🎙️ Dyktuj</button>
+      </div>
+      <select id="profileSelect" style="margin-bottom:6px;">
+        <option value="">— Nowy / jednorazowy opis —</option>
+      </select>
+      <div id="profilePreview" class="muted" style="margin-bottom:6px;"></div>
+      <textarea id="profileText" rows="3" placeholder="np. Dresy Adidas M, pas 42 cm (obwód 84 cm), długość 102 cm, min 80% bawełny..."></textarea>
+      <div id="interimProfile" class="interim hidden"></div>
+
+      <label style="display:flex; align-items:center; gap:6px; margin-top:7px; font-size:11px; cursor:pointer;">
+        <input type="checkbox" id="saveProfileChk" style="width:auto;" />
+        <span>💾 Zapisz jako mój wzorzec w Second Brain</span>
+      </label>
+      <input type="text" id="newProfileName" class="hidden" placeholder="Nazwa wzorca (np. Dresy Adidas M czarne)" style="margin-top:6px;" />
+
+      <div id="micUnlockBox" class="hidden" style="margin-top:8px;">
+        <button type="button" class="btn warn" id="btnUnlockMic" style="width:100%;">🔓 Odblokuj mikrofon (otwórz ustawienia)</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>Tryb uruchomienia (ochrona OmniRoute)</span></div>
+      <label class="mode-opt">
+        <input type="radio" name="execMode" value="sieve_only" checked />
+        <div><b>A: Tylko Sito + Wzorzec</b><div class="muted">0 tokenów — odsiew i zapis w /shop</div></div>
+      </label>
+      <label class="mode-opt">
+        <input type="radio" name="execMode" value="antigravity_mission" />
+        <div><b>B: Sito → Misja Antigravity</b><div class="muted">0 tokenów OmniRoute — generuje i kopiuje .md</div></div>
+      </label>
+      <label class="mode-opt">
+        <input type="radio" name="execMode" value="open_webui" />
+        <div><b>C: Sito → Open WebUI (:8448)</b><div class="muted">Otwiera folder Zakupy z gotowym promptem + MCP</div></div>
+      </label>
+
+      <div style="display:flex; gap:6px; margin-top:8px;">
+        <button type="button" class="btn" id="btnRun" style="flex:1;">▶ Uruchom</button>
+        <button type="button" class="btn danger hidden" id="btnStop">⏹ Przerwij</button>
+        <button type="button" class="btn warn hidden" id="btnResume">▶ Wznów</button>
+      </div>
+
+      <div id="progressBox" class="hidden" style="margin-top:8px;">
+        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+        <div id="progressText" class="muted"></div>
+      </div>
+      <div id="runNotice" class="muted" style="margin-top:6px;"></div>
+    </div>
+
+    <div class="card hidden" id="resultsCard">
+      <div class="card-title">
+        <span>Wyniki Sita</span>
+        <span id="resultsBatchLabel" class="muted"></span>
+      </div>
+      <div class="pills" id="resultsCounters" style="margin-bottom:8px;"></div>
+      <div id="missionPathInfo" class="muted" style="margin-bottom:8px;"></div>
+      <div class="pills">
+        <button type="button" class="btn secondary" id="btnCopyMission">📋 Kopiuj Misję Antigravity</button>
+        <button type="button" class="btn secondary" id="btnOpenOwuiResult">💬 Otwórz w Open WebUI</button>
+        <button type="button" class="btn secondary" id="btnOpenShopPage">↗ Otwórz w /shop</button>
+      </div>
     </div>
   </div>
 
-  <div class="notes">
-    <div id="allow" hidden class="allow"><span class="muted">Chrome asks once per site; you can take it back any time in the extension's details.</span><button id="allow-btn" class="small">Allow this site</button></div>
-    <!-- the scraped list still holds another website's products -->
-    <div id="list-notice" class="notice" hidden>
-      <span id="list-notice-text"></span>
-      <span class="notice-actions"><button class="small" id="list-notice-clear">Clear the list</button><button class="plain small" id="list-notice-keep">Keep them</button></span>
+  <!-- TAB 2: OPEN WEBUI -->
+  <div id="owuiContainer" class="hidden">
+    <div class="owui-bar">
+      <button type="button" class="btn secondary" id="btnOwuiCopyPrompt">📋 Kopiuj ostatni prompt paczki</button>
+      <button type="button" class="btn secondary" id="btnOwuiRefresh">🔄 Odśwież</button>
+      <button type="button" class="btn secondary" id="btnOwuiNewTab">↗ Otwórz w nowej karcie</button>
     </div>
-    <!-- a run in progress, seen from every view -->
-    <!-- 1.10.2: one card for the run (title, Stop, bar, count and time left); when it ends, "N products ready" -->
-    <div id="progress" class="runstrip" hidden>
-      <div class="rt"><span class="ring" aria-hidden="true">✓</span><b id="run-title"></b><button class="plain small" id="stop">Stop</button><button class="small" id="run-download" hidden>Download</button></div>
-      <div class="bar"><div id="bar"></div></div>
-      <div class="meta"><span id="run-count"></span><span id="run-left"></span></div>
-      <div class="muted" id="progress-text"></div>
-      <div class="muted" id="progress-current"></div>
-      <div class="failed" id="progress-failed"></div>
-      <div class="muted" id="progress-message"></div>
-    </div>
-    <div id="continue-box" hidden><span id="continue-text"></span><div class="actions" style="justify-content:flex-start; margin-top:8px"><button class="small" id="continue-run"></button></div></div>
-  </div>
-  <!-- one dialog for every question the panel asks (clear the list, after a download) -->
-  <dialog id="modal">
-    <form method="dialog">
-      <h3 id="modal-title"></h3>
-      <p id="modal-text"></p>
-      <div class="actions" id="modal-actions"></div>
-    </form>
-  </dialog>
-  <!-- add or edit a product (1.10.0): kept in the list like a scraped one; edits survive scraping the page again -->
-  <dialog id="product-dialog" aria-labelledby="pd-title">
-    <form method="dialog" id="pd-form">
-      <h3 id="pd-title">Add a product</h3>
-      <div class="field">
-        <b>Name</b><input type="text" id="pd-name" maxlength="200" required>
-        <b>Price</b><input type="number" id="pd-price" min="0" step="any" inputmode="decimal">
-        <b>MRP</b><input type="number" id="pd-mrp" min="0" step="any" inputmode="decimal">
-        <b>Category</b><input type="text" id="pd-category" maxlength="80" list="pd-categories">
-        <b>Collection</b><input type="text" id="pd-collection" maxlength="80" list="pd-collections" placeholder="optional, website tabs">
-        <b>Description</b><textarea id="pd-desc" rows="4"></textarea>
-        <b>Photos</b><div style="min-width:0"><div class="pd-photos" id="pd-photos"></div><input type="file" id="pd-files" accept="image/*" multiple style="min-width:0; max-width:100%"></div>
-      </div>
-      <label class="check"><input type="checkbox" id="pd-show" checked> Show on the website</label>
-      <div class="hint" id="pd-note"></div>
-      <div class="actions"><button type="button" class="plain" id="pd-cancel">Cancel</button><button type="submit" id="pd-save">Save</button></div>
-    </form>
-    <datalist id="pd-categories"></datalist><datalist id="pd-collections"></datalist>
-  </dialog>
-
-  <main>
-    <!-- ================= This page: what the page holds ================= -->
-    <section class="view" id="view-page" role="tabpanel" aria-labelledby="tab-page">
-      <div class="head pagecard" id="step1">
-        <span class="fav" id="page-badge" aria-hidden="true"></span>
-        <div>
-          <p class="count" id="count1"></p>
-          <div class="site"><span class="page" id="page"></span></div>
-          <div class="tags" id="page-tags"></div>
-          <div id="status" class="muted">Reading the page…</div>
-        </div>
-        <button type="button" class="icon-btn" id="regenerate" aria-label="Read the page again" title="Read the page again"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
-      </div>
-      <div class="hint" id="regen-note"></div>
-      <div class="again" id="again" hidden><span id="again-text"></span><button type="button" class="quiet nowrap" id="again-go">Clear list and read page again</button></div>
-      <!-- 1.12.0: the reviews this product page shows, ready to download -->
-      <section class="card only-reviews" id="page-reviews" hidden>
-        <div class="card-h"><h2 id="page-reviews-title">Reviews on this page</h2><span class="fig" id="page-reviews-rating"></span></div>
-        <ul class="revs" id="page-reviews-list"></ul>
-        <div class="row ractions"><select id="page-reviews-kind" aria-label="File type"><option value="xlsx">Excel</option><option value="csv">CSV</option><option value="json">JSON</option></select><button type="button" class="plain" id="page-reviews-copy">Copy</button><button type="button" id="page-reviews-go">Download reviews</button></div>
-        <div class="hint" id="page-reviews-note">Stars, title, text, date and verified mark of each review. No reviewer names.</div>
-      </section>
-      <div class="viewbar"><label class="sbox"><span class="sbox-ic" id="search1-icon"></span><input type="search" id="search1" placeholder="Search" aria-label="Search the products" autocomplete="off"><button type="button" class="ib clr" id="search1-clear" aria-label="Clear the search" title="Clear the search" hidden></button></label><button type="button" class="vchip mode" id="mode1" aria-pressed="false" title="Every column, with filters, sorting and ticks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="20"/></svg><span class="mode-l">Table view</span></button><button type="button" class="vchip table-only" id="cols1" title="Choose the columns"><span>Columns</span></button><button class="plain small" id="clearview1" hidden>Reset filters</button><span class="vcount" id="vcount1"></span></div>
-      <div class="bulk" id="bulk1" hidden><input type="checkbox" id="bulk1-x" checked aria-label="Untick every row" title="Untick every row"><span id="bulk1-n"></span><span class="spacer"></span><button type="button" class="plain small" id="bulk1-remove">Remove</button><button type="button" class="plain small" id="bulk1-clear">Clear</button></div>
-      <div class="undo" id="undo1" hidden><span id="undo1-text"></span> <button class="plain small" id="undo1-go">Undo</button></div>
-      <div class="grid" id="grid1"></div>
-      <div class="pager" id="pager1" hidden></div>
-      <div class="hint table-only only-products" id="hint1">Sort by a column's name, filter with its icon, tick rows to export or remove only those. ✕ removes a product for good.</div>
-      <div id="product-edit" hidden class="card only-products">
-        <div class="field">
-          <b>Name</b><input type="text" id="name">
-          <b>SKU</b><input type="text" id="sku">
-          <b>Price</b><input type="text" id="price">
-          <b>MRP</b><input type="text" id="mrp" placeholder="list / struck-out price, if shown">
-          <b>Brand</b><input type="text" id="brand">
-          <b>Category</b><input type="text" id="category">
-        </div>
-        <div class="images" id="images"></div>
-        <div class="videos" id="videos"></div>
-      </div>
-      <div class="banner" id="banner1" hidden><span class="i">i</span><span id="banner1-text"></span></div>
-
-      <!-- Teach this site: pick values on the page, save a host profile -->
-      <details class="card fold teach" id="teach" hidden>
-        <summary>Teach this site <span class="muted" id="teach-state"></span></summary>
-        <div class="hint" id="teach-intro"></div>
-        <div class="rules" id="teach-rules"></div>
-        <div class="actions">
-          <button id="teach-save">Save site profile</button>
-          <button class="plain" id="teach-discard">Discard changes</button>
-        </div>
-        <div class="hint" id="teach-note"></div>
-      </details>
-    </section>
-
-    <!-- ================= Scrape settings: which pages, how many, how, repeat; links and expert options fold away ================= -->
-    <section class="view" id="view-scrape" hidden>
-      <div class="run-what" id="run-what"></div>
-      <section class="group" id="step4">
-        <div class="run only-reviews" id="what-box">
-          <div class="q" id="reviews-q" hidden>
-            <b>Reviews per product</b>
-            <div>
-              <div class="seg" id="reviews-seg" role="group" aria-label="Reviews per product"><button type="button" data-n="10">10</button><button type="button" data-n="50" class="on">50</button><button type="button" data-n="100">100</button><button type="button" data-n="500">All</button></div>
-              <div class="hint" id="reviews-note">From each product page, then the shop's own review pages on Flipkart, Shopify shops with Judge.me, and WooCommerce. "All" stops at 500 per product.</div>
-            </div>
-          </div>
-        </div>
-        <div class="run" id="run">
-          <div class="q">
-            <b>Pages</b>
-            <div>
-              <div class="seg" id="pages-seg" role="group" aria-label="Pages"><button type="button" id="pages-this">This page</button><button type="button" id="pages-all" hidden></button><button type="button" id="pages-choose">Choose…</button></div>
-              <span class="pages range">From <input type="number" id="page-from" value="1" min="1" aria-label="From page"> to <input type="number" id="page-to" value="1" min="1" aria-label="To page"> <span class="muted" id="page-total"></span></span>
-              <div class="hint" id="pagination-info"></div>
-              <div class="hint" id="pages-note"></div>
-            </div>
-          </div>
-          <div class="q" id="detail-q">
-            <b>Detail</b>
-            <div class="choices">
-              <label class="choice"><input type="radio" name="how" id="how-quick"><span><b>Quick</b><span class="muted" id="quick-note">What each product card shows: name, price, list price, one photo. Fast.</span><span class="time" id="quick-time"></span></span></label>
-              <label class="choice"><input type="radio" name="how" id="follow"><span><b>Full</b><span class="muted" id="follow-note">Adds the description, SKU, every photo at full size and the videos. Slower.</span><span class="time" id="follow-time"></span></span></label>
-            </div>
-          </div>
-          <div class="q">
-            <b>How many</b>
-            <div>
-              <label class="check"><input type="radio" name="count" id="count-max" checked><span class="pages">stop after <input type="number" id="max-products" value="100" min="1" max="1000" aria-label="Stop after this many products"> products</span></label>
-              <label class="check"><input type="radio" name="count" id="count-range"><span class="pages">products <input type="number" id="prod-from" value="1" min="1" aria-label="From product"> to <input type="number" id="prod-to" value="100" min="1" aria-label="To product"> <span class="muted" id="prod-total"></span></span></label>
-              <div class="hint" id="howmany-note"></div>
-            </div>
-          </div>
-          <div class="q">
-            <b>Repeat</b>
-            <div>
-              <select id="repeat" aria-label="Repeat"><option value="">Only now</option><option value="day">Every day</option><option value="week">Every week</option></select>
-              <div id="repeat-more" hidden><label class="pages" style="margin-top:8px">Notify when a price falls by <span class="nowrap"><input type="number" id="drop-pct" min="1" max="90" placeholder="any" aria-label="Price drop percentage"> % or more</span></label>
-              <div class="hint">Runs again while Chrome is open; price changes are marked in your list.</div></div>
-            </div>
-          </div>
-          <label class="check only-products"><input type="checkbox" id="skip-existing" checked><span><b>Skip products already in your list</b><br><span class="muted" id="skip-note">Untick to read them again: price changes are then marked in the list.</span></span></label>
-          <label class="check only-products"><input type="checkbox" id="ai-on"><span><b>Add AI tags</b><br><span class="muted">When the scrape ends, Claude suggests a category, tags and SEO keywords for each product. Only names, descriptions and prices are sent. Free, up to 300 products a day.</span></span></label>
-          <div id="ai-cats-wrap" class="only-products" hidden>
-            <div class="field">
-              <b>Your categories</b><textarea id="ai-categories" rows="3" maxlength="4000" placeholder="Optional, one per line, for example&#10;Bags&#10;Watches" aria-label="Your categories for AI tags"></textarea>
-            </div>
-            <div class="hint">Each product gets one of these. Leave empty and a category is suggested.</div>
-          </div>
-          <label class="check only-products"><input type="checkbox" id="aid-on"><span><b>Write AI descriptions</b><br><span class="muted">When the scrape ends, Claude writes a short description for each product. The shop's own text is kept beside it. Only names, descriptions and prices are sent. Free, shares the 300 a day with AI tags.</span></span></label>
-        </div>
-      </section>
-
-      <section class="group" id="codes-box">
-        <div>
-          <div class="field">
-            <b>Code prefix</b>
-            <input type="text" id="code-prefix-2" maxlength="4" placeholder="XX" aria-label="Code prefix" style="text-transform: uppercase; max-width: 80px">
-          </div>
-          <div class="hint" style="margin-top:6px">Optional: codes XX-001, XX-002 … (the same as in Settings)</div>
-        </div>
-      </section>
-
-      <section class="group">
-        <details class="fold" id="list-box">
-          <summary>Paste a list of links <span class="muted">any shop</span></summary>
-          <textarea id="list-urls" rows="5" placeholder="One link per line: product pages or category pages, from any shop" aria-label="Links to scrape"></textarea>
-          <label class="check"><input type="checkbox" id="list-full" checked><span><b>Open each product page of a category</b><br><span class="muted">Untick to take what the category's product cards show (faster).</span></span></label>
-          <div class="hint" id="list-note">Product links are read in full; a category link adds its first page of products (up to 1,000 in all). Chrome asks once to allow the sites.</div>
-          <div class="actions"><button type="button" id="list-start">Scrape these links</button></div>
-        </details>
-        <details class="fold" id="more-options">
-          <summary>Scrolling, Load more and speed</summary>
-          <div class="hint">Scrolling and "Load more": only for shops that add products as you scroll or behind a button.</div>
-          <div class="field">
-            <b>Scroll rounds</b><input type="number" id="scroll-rounds" value="0" min="0" max="10">
-            <b>"Load more" presses</b><input type="number" id="load-more" value="0" min="0" max="10">
-          </div>
-          <div class="row"><span class="hint" id="expand-note">Grow this page now; the same is done on every further page of the run.</span><button class="plain small" id="expand-now">Load more rows</button></div>
-          <div class="hint" id="speed-summary"></div>
-          <label class="check"><input type="checkbox" id="auto-speed" checked><span><b>Auto speed</b><br><span class="muted">Starts fast and slows down by itself if the shop pushes back; the speed that worked is remembered for each website. Untick to set your own (pasted links always use your own).</span></span></label>
-          <div class="field">
-            <b>At a time</b><input type="number" id="concurrency" value="3" min="1" max="10">
-            <b>Pause (s)</b><input type="number" id="delay" value="3" min="1" max="60" step="1">
-            <b>Settle wait (s)</b><input type="number" id="settle" value="1.5" min="0" max="10" step="0.5">
-          </div>
-          <div class="hint" id="speed-note">"At a time": product pages read together (3 is safe; some shops block at 5 or more). "Pause": wait between page loads. "Settle wait": extra time for galleries that fill late.</div>
-          <label class="check" id="send-wrap" hidden><input type="checkbox" id="send-api" checked><span><b>Send to the Image Generator</b><br><span class="muted" id="send-note"></span></span></label>
-        </details>
-      </section>
-    </section>
-
-    <!-- ================= List: scraped products, repeating runs, downloads ================= -->
-    <section class="view" id="view-list" role="tabpanel" aria-labelledby="tab-list" hidden>
-      <section class="card only-products" id="watches" hidden>
-        <div class="card-h"><h2>Repeating runs</h2><span class="muted" id="watches-count"></span></div>
-        <div id="watch-list"></div>
-      </section>
-      <div class="head" style="align-items:center">
-        <div><p class="count" id="count4"></p></div>
-        <button class="quiet only-products" id="add-product" title="Add a product of your own, with photos from your computer">Add product</button>
-        <button class="quiet" id="clear">Clear</button>
-      </div>
-      <div class="stats only-products" id="stats" hidden>
-        <div class="stat" id="stat-down"><b>0</b><span>cheaper</span></div>
-        <div class="stat" id="stat-up"><b>0</b><span>dearer</span></div>
-        <div class="stat" id="stat-new"><b>0</b><span>new</span></div>
-      </div>
-      <div class="checks only-products" id="checks" hidden><span id="checks-text"></span><button type="button" class="quiet nowrap" id="checks-show">Show them</button></div>
-      <div class="viewbar only-products"><label class="sbox"><span class="sbox-ic" id="search4-icon"></span><input type="search" id="search4" placeholder="Search" aria-label="Search the list" autocomplete="off"><button type="button" class="ib clr" id="search4-clear" aria-label="Clear the search" title="Clear the search" hidden></button></label><button type="button" class="vchip mode" id="mode4" aria-pressed="false" title="Every column, with filters, sorting and ticks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="20"/></svg><span class="mode-l">Table view</span></button><button type="button" class="vchip table-only" id="cols4" title="Choose the columns"><span>Columns</span></button><button class="plain small" id="clearview4" hidden>Reset filters</button><span class="vcount" id="vcount4"></span></div>
-      <div class="bulk only-products" id="bulk4" hidden><input type="checkbox" id="bulk4-x" checked aria-label="Untick every row" title="Untick every row"><span id="bulk4-n"></span><span class="spacer"></span><button type="button" class="plain small" id="bulk4-remove">Remove</button><button type="button" class="plain small" id="bulk4-clear">Clear</button></div>
-      <div class="undo only-products" id="undo4" hidden><span id="undo4-text"></span> <button class="plain small" id="undo4-go">Undo</button></div>
-      <div class="grid only-products" id="grid4"></div>
-      <div class="pager only-products" id="pager4" hidden></div>
-      <!-- 1.12.0: Reviews mode: every review read, under its product -->
-      <div class="only-reviews" id="reviews3">
-        <div class="viewbar"><label class="sbox"><span class="sbox-ic" id="rsearch-icon"></span><input type="search" id="rsearch" placeholder="Search the reviews" aria-label="Search the reviews" autocomplete="off"></label></div>
-        <div class="seg" id="rstars" role="group" aria-label="Stars"><button type="button" data-s="" class="on">All</button><button type="button" data-s="5">5★</button><button type="button" data-s="4">4★</button><button type="button" data-s="3">3★</button><button type="button" data-s="2">2★</button><button type="button" data-s="1">1★</button></div>
-        <div id="rlist"></div>
-      </div>
-    </section>
-
-    <!-- ================= 4 Download: every format, then its preview ================= -->
-    <section class="view" id="view-download" role="tabpanel" aria-labelledby="tab-download" hidden>
-      <div class="head"><div><p class="count" id="count-dl"></p><div class="hint only-products">The files hold exactly the rows the list shows, or only the rows you ticked.</div><div class="hint only-reviews">The files hold the reviews step 3 shows (its stars and search). No reviewer names.</div></div></div>
-      <!-- 1.10.2: which rows first, then the files grouped by what they are for -->
-      <div class="seg only-products" id="rows-pick" role="group" aria-label="Which rows"><button type="button" data-rows="all"></button><button type="button" data-rows="ticked"></button><button type="button" data-rows="changed"></button></div>
-      <div id="downloads" class="formats only-products">
-        <div class="tabs">
-          <div id="ai-box" hidden>
-            <h3 class="sub">AI tags</h3>
-            <div class="share"><button type="button" class="plain" id="ai-tags" title="Claude suggests a category, tags and SEO keywords for these products">Suggest tags &amp; categories</button></div>
-            <div class="hint" id="ai-note">Products are tagged when a scrape ends (step 2). Tag the rows chosen above again here.</div>
-          </div>
-          <div id="aid-box" hidden>
-            <h3 class="sub">AI descriptions</h3>
-            <div class="share"><button type="button" class="plain" id="aid-write" title="Claude writes a short description for these products">Write descriptions</button></div>
-            <div class="hint" id="aid-note">Written when a scrape ends (step 2) and used in the store files, the PDF and the website; a description you edited yourself is kept. Write them again for the rows chosen above here.</div>
-          </div>
-          <h3 class="sub">Spreadsheet</h3>
-          <div class="dl">
-            <button type="button" class="fmt" data-tab="xlsx"><span class="ico xl" aria-hidden="true">XLS</span><span class="t"><b>Excel</b><span>.xlsx</span></span></button>
-            <button type="button" class="fmt" data-tab="csv"><span class="ico" aria-hidden="true">CSV</span><span class="t"><b>CSV</b><span>for other systems</span></span></button>
-            <button type="button" class="fmt" data-tab="json"><span class="ico" aria-hidden="true">{ }</span><span class="t"><b>JSON</b><span>every field</span></span></button>
-          </div>
-          <div class="share"><button type="button" class="plain" id="sheets4" title="Copy the rows and open a new Google Sheet to paste them into">Open in Google Sheets</button><button type="button" class="plain" id="copy4" title="Copy the rows to paste into Google Sheets or Excel">Copy table</button></div>
-          <div class="hint" id="copy-note"></div>
-          <h3 class="sub">Store, photos and sharing</h3>
-          <div class="dl">
-            <button type="button" class="fmt" data-tab="store" title="A file Shopify or WooCommerce imports as products"><span class="ico" aria-hidden="true">IMP</span><span class="t"><b>Shop import</b><span>Shopify, WooCommerce</span></span></button>
-            <button type="button" class="fmt" data-tab="media"><span class="ico gold" aria-hidden="true">ZIP</span><span class="t"><b>Photos and videos</b><span>one ZIP</span></span></button>
-            <button type="button" class="fmt" data-tab="pdf"><span class="ico gold" aria-hidden="true">PDF</span><span class="t"><b>PDF catalogue</b><span>with WhatsApp buttons</span></span></button>
-            <button type="button" class="fmt" data-tab="site" title="A catalogue website of these products, to put online free with Netlify Drop"><span class="ico gold" aria-hidden="true">WEB</span><span class="t"><b>Website</b><span>for Netlify Drop</span></span></button>
-          </div>
-        </div>
-      </div>
-      <div id="downloads-reviews" class="formats only-reviews">
-        <div class="tabs">
-          <h3 class="sub">AI summary</h3>
-          <div class="share"><button type="button" class="plain" id="ars-write" title="Claude writes what buyers praise and complain about, per product">Summarise reviews</button></div>
-          <div class="hint" id="ars-note">For you, to judge the products: what buyers praise and complain about, one row per product with 3 or more written reviews, as an Excel file. Uses up to 30 written reviews per product, the first ones read, whatever step 3 shows. Free, shares the 300 a day with AI tags.</div>
-          <h3 class="sub">Spreadsheet</h3>
-          <div class="dl">
-            <button type="button" class="fmt" data-tab="reviews" data-kind="xlsx"><span class="ico xl" aria-hidden="true">XLS</span><span class="t"><b>Excel</b><span>one row per review</span></span></button>
-            <button type="button" class="fmt" data-tab="reviews" data-kind="csv"><span class="ico" aria-hidden="true">CSV</span><span class="t"><b>CSV</b><span>for other systems</span></span></button>
-            <button type="button" class="fmt" data-tab="reviews" data-kind="json"><span class="ico" aria-hidden="true">{ }</span><span class="t"><b>JSON</b><span>every review</span></span></button>
-          </div>
-          <h3 class="sub">Your store</h3>
-          <div class="dl">
-            <button type="button" class="fmt" data-tab="reviews" data-kind="judgeme"><span class="ico" aria-hidden="true">IMP</span><span class="t"><b>Judge.me import</b><span>Shopify</span></span></button>
-            <button type="button" class="fmt" data-tab="reviews" data-kind="woo"><span class="ico" aria-hidden="true">IMP</span><span class="t"><b>WooCommerce</b><span>product reviews</span></span></button>
-          </div>
-          <h3 class="sub">Your website</h3>
-          <div class="dl">
-            <button type="button" class="fmt" data-tab="reviews" data-kind="widget"><span class="ico gold" aria-hidden="true">★</span><span class="t"><b>Review carousel</b><span>paste into any site</span></span></button>
-          </div>
-        </div>
-      </div>
-      <div class="preview" id="preview" hidden>
-        <div class="muted" id="preview-note"></div>
-        <div id="preview-body"></div>
-        <div id="site-slot" hidden>
-          <section class="card" id="site-form">
-            <div class="field">
-              <b>Headline</b><input type="text" id="site-headline" maxlength="80" placeholder="Pick a piece. Send its code on WhatsApp.">
-              <b>Line below</b><input type="text" id="site-tagline" maxlength="160" placeholder="What you sell, and how fast you reply">
-              <b>Shop colour</b><span class="swatches" id="site-swatches"><button type="button" class="sw" data-c="#9a7830" style="background:#9a7830" aria-label="Gold"></button><button type="button" class="sw" data-c="#7a1f2b" style="background:#7a1f2b" aria-label="Maroon"></button><button type="button" class="sw" data-c="#0f6b4f" style="background:#0f6b4f" aria-label="Green"></button><button type="button" class="sw" data-c="#1d3a8a" style="background:#1d3a8a" aria-label="Blue"></button><button type="button" class="sw" data-c="#e85d75" style="background:#e85d75" aria-label="Pink"></button><button type="button" class="sw" data-c="#121212" style="background:#121212" aria-label="Black"></button><input type="color" id="site-color" aria-label="Any colour"><button type="button" class="plain small" data-c="logo" title="The main colour of your logo">From logo</button><input type="text" id="site-color-hex" maxlength="7" placeholder="#9a7830" aria-label="Colour code" style="width:84px"></span>
-              <b>Website price</b><span style="display:flex; gap:8px; align-items:center"><select id="site-markup-kind" aria-label="Website price"><option value="off">Same as your list</option><option value="pct">Add a percentage</option><option value="amt">Add a fixed amount</option></select><input type="number" id="site-markup-value" min="0" step="any" placeholder="20" aria-label="How much to add" style="max-width:80px"></span>
-              <b>Site address</b><input type="url" id="site-url" placeholder="https://your-shop.netlify.app (optional, after you publish)">
-            </div>
-            <div class="site-sample"><span class="muted">Your colour on the site:</span> <span id="site-sample-btn">Buttons</span> <span id="site-sample-link">Links</span></div>
-            <div class="row" style="justify-content:flex-start;margin-top:10px"><button type="button" class="plain small" id="site-preview" title="Opens the website in a new tab: every page, as it will look">Preview website</button></div>
-            <div class="hint" id="site-note">Up to 8 photos per product, saved small (WebP). Unzip and open index.html to check it, then drag the ZIP onto app.netlify.com/drop to put it online free. Add the address Netlify gives you above and download again: Google then gets a sitemap.</div>
-          </section>
-          <!-- website-only changes per product: shown, its price, its photos (the list and other downloads keep theirs) -->
-          <details class="card fold" id="site-products">
-            <summary>Products on the website <span class="muted" id="site-products-count"></span></summary>
-            <div class="hint">Changes here are for the website only. Untick to leave a product off; type a price for one product (empty = the website price above); tap a photo to leave it off.</div>
-            <ul class="sp-list" id="site-products-list"></ul>
-          </details>
-        </div>
-        <div id="pdf-slot" hidden></div>
-        <div id="media-progress" hidden>
-          <div class="bar"><div id="media-bar"></div></div>
-          <div id="media-text" class="hint"></div>
-        </div>
-        <div class="row"><span class="muted" id="export-status"></span><button type="button" class="plain small" id="reviews-copy" hidden>Copy reviews</button><button id="export-go" class="small">Download</button></div>
-      </div>
-    </section>
-
-    <!-- ================= Settings ================= -->
-    <section class="view" id="view-settings" hidden>
-      <div class="set">
-        <h3 class="sub">Data</h3>
-        <section class="card">
-          <div class="field">
-            <b>Code prefix</b>
-            <span style="display:flex; gap:10px; align-items:center"><input type="text" id="code-prefix" maxlength="4" placeholder="XX" style="text-transform: uppercase; max-width: 80px"><span class="hint">codes XX-001, XX-002 …</span></span>
-            <b>Price markup</b><span style="display:flex; gap:8px; align-items:center"><select id="markup-kind"><option value="off">Off</option><option value="pct">Add a percentage</option><option value="amt">Add a fixed amount</option></select><input type="number" id="markup-value" min="0" step="any" placeholder="30" style="max-width:80px"></span>
-          </div>
-          <div class="hint">A markup adds "your price" (rounded up) to the exports and the PDF catalogue.</div>
-        </section>
-      </div>
-      <div class="set">
-        <h3 class="sub">Columns to keep</h3>
-        <section class="card"><div class="fields" id="fields-settings"></div></section>
-      </div>
-      <div class="set" id="pdf-settings-slot">
-        <h3 class="sub">PDF catalogue</h3>
-        <!-- one form, shown here and in step 4 under "PDF catalogue" (moved to where it is seen) -->
-        <section class="card" id="catalogue-form">
-          <div class="hint">Your details at the top of the catalogue or website (all optional, stored only in your browser).</div>
-          <div class="field">
-            <b>Business name</b><input type="text" id="biz-name" placeholder="Your shop name">
-            <b>WhatsApp</b><input type="text" id="biz-whatsapp" placeholder="98xxxxxx10 or +91 98xxxxxx10">
-            <b>Address</b><textarea id="biz-address" rows="2" placeholder="Shop / business address"></textarea>
-            <b>Email</b><input type="email" id="biz-email" placeholder="you@example.com">
-            <b>Website</b><input type="text" id="biz-website" placeholder="yourshop.com">
-            <b>Instagram</b><input type="text" id="biz-instagram" placeholder="@yourshop">
-            <b>GST number</b><input type="text" id="biz-gst" placeholder="GSTIN">
-            <b>Logo</b><span style="display:flex; gap:8px; align-items:center; min-width:0"><input type="file" id="biz-logo" accept="image/png,image/jpeg,image/webp" style="min-width:0; max-width:100%"><img id="biz-logo-preview" alt="" hidden style="height:32px; border-radius:4px"><button class="plain small" id="biz-logo-remove" hidden>Remove</button></span>
-          </div>
-          <div class="hint" id="biz-wa-note">A 10-digit number is taken as Indian (+91); other numbers need their country code. Each product gets a WhatsApp button that opens a chat with its code, name and price typed in.</div>
-          <label class="check"><input type="checkbox" id="biz-prices" checked> Show prices in the catalogue or website (and in the WhatsApp message)</label>
-        </section>
-      </div>
-      <div class="set">
-        <h3 class="sub">Connections</h3>
-        <section class="card">
-          <div class="field">
-            <b>Webhook</b><span style="display:flex; gap:8px; align-items:center; min-width:0"><input type="url" id="webhook" placeholder="https://hooks.zapier.com/…" style="flex:1; min-width:0"><button type="button" class="plain small" id="webhook-save">Save</button></span>
-            <b>Image generator</b><input type="text" id="api" placeholder="leave empty to only collect">
-          </div>
-          <div class="hint" id="webhook-note">Webhook: each scraped product is sent as JSON to this address (Zapier, Make, n8n, Google Apps Script). Image generator: only for the Jewellery Image Generator running on your computer. Leave both empty and nothing is sent.</div>
-        </section>
-      </div>
-      <div class="set">
-        <h3 class="sub">Site profiles</h3>
-        <section class="card">
-          <div class="hint">Rules you taught with "Teach this site". Each applies only to its own site.</div>
-          <div class="rules" id="profiles"></div>
-        </section>
-      </div>
-      <p class="hint" style="margin:0 2px">Your data stays in this browser, except the product text you send for AI tags. <a href="https://webproductscraper.com/privacy/" target="_blank" rel="noopener">Privacy</a> · <a href="https://webproductscraper.com/terms/" target="_blank" rel="noopener">Terms</a></p>
-    </section>
-    <div class="filter-pop" id="filter-pop" hidden></div>
-  </main>
-
-  <!-- the action bar: 1 Products (Export page, Next) and 2 Scrape (the Scrape button) -->
-  <div class="actionbar" id="start-actions">
-    <div class="hint" id="estimate"></div>
-    <div class="btns">
-      <details class="menu" id="export-page">
-        <summary class="btn plain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>Export page</summary>
-        <div class="menu-pop up" aria-label="Download this page">
-          <button type="button" id="chip-xlsx">Excel (.xlsx)</button>
-          <button type="button" id="chip-csv">CSV</button>
-          <button type="button" id="chip-json">JSON</button>
-          <hr>
-          <button type="button" id="chip-sheets" title="Copy the rows and open a new Google Sheet to paste them into">Open in Google Sheets</button>
-          <button type="button" id="chip-copy" title="Copy the rows to paste into Google Sheets or Excel">Copy table</button>
-          <hr>
-          <button type="button" id="chip-pdf">PDF catalogue</button>
-        </div>
-      </details>
-      <button type="button" id="next-scrape">Next: 2 Scrape</button>
-      <button id="start">Start scraping</button>
-    </div>
+    <iframe id="owuiFrame" title="Open WebUI"></iframe>
   </div>
 
-  <!-- the action bar: 3 List -->
-  <div class="actionbar" id="list-actions" hidden>
-    <div class="btns"><button type="button" id="next-download">Next: 4 Download</button></div>
-  </div>
   <script src="dist/sidepanel.js"></script>
 </body>
 </html>
