@@ -140,10 +140,15 @@ $('saveProfileChk').addEventListener('change', () => {
 });
 
 // ---- Inspect Active Tab (Cart vs Single Offer) ----
+function isScriptableUrl(rawUrl: string | undefined): boolean {
+  if (!rawUrl) return false;
+  return /^https?:\/\//i.test(rawUrl);
+}
+
 function originPatternForTabUrl(rawUrl: string): string | null {
+  if (!isScriptableUrl(rawUrl)) return null;
   try {
     const u = new URL(rawUrl);
-    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
     return `${u.origin}/*`;
   } catch {
     return null;
@@ -158,6 +163,9 @@ async function inspectActiveTab(): Promise<void> {
     title?: string;
     isAllegroCart?: boolean;
     cartCount?: number;
+    totalInCart?: number;
+    checkedCount?: number;
+    usingCheckedOnly?: boolean;
     needsPermission?: boolean;
     originPattern?: string | null;
   }>({ type: 'shop-inspect-tab' });
@@ -180,9 +188,23 @@ async function inspectActiveTab(): Promise<void> {
     sel.value = 'single';
     $('scopeBadge').textContent = `Brak zgody: ${activeTabHost || 'ta strona'}`;
   } else if (res?.isAllegroCart) {
-    if (cartOpt) cartOpt.textContent = `Cały koszyk Allegro (${res.cartCount ?? 0} wykrytych)`;
+    const total = res.totalInCart ?? res.cartCount ?? 0;
+    const checked = res.checkedCount ?? 0;
+    let label = `Koszyk Allegro: ${total} wykrytych`;
+    if (checked > 0) {
+      label = `Koszyk Allegro: ${checked} zaznaczonych (z ${total} w koszyku)`;
+    } else if (total > 0) {
+      label = `Koszyk Allegro: ${total} ofert (0 zaznaczonych — zaznacz checkboxy, aby pobrać tylko wybrane)`;
+    } else {
+      label = 'Koszyk Allegro: 0 wykrytych ofert';
+    }
+    if (cartOpt) cartOpt.textContent = checked > 0 ? `Koszyk Allegro (${checked}/${total} zazn.)` : `Koszyk Allegro (${total} ofert)`;
     sel.value = 'cart';
-    $('scopeBadge').textContent = `Koszyk Allegro · ${res.cartCount ?? 0} poz.`;
+    $('scopeBadge').textContent = label;
+  } else if (activeTabId === null) {
+    if (cartOpt) cartOpt.textContent = 'Cały koszyk Allegro';
+    sel.value = 'single';
+    $('scopeBadge').textContent = 'Karta systemowa / brak strony';
   } else {
     if (cartOpt) cartOpt.textContent = 'Cały koszyk Allegro';
     sel.value = 'single';
@@ -420,7 +442,11 @@ function stopPolling(): void {
 
 $('btnRun').addEventListener('click', async () => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  const pattern = pendingOriginPattern || (tab?.url ? originPatternForTabUrl(tab.url) : null);
+  if (!tab?.url || !isScriptableUrl(tab.url)) {
+    $('runNotice').textContent = 'Aktywna karta nie jest stroną sklepu (otwórz stronę http/https).';
+    return;
+  }
+  const pattern = pendingOriginPattern || originPatternForTabUrl(tab.url);
   if (pattern) {
     const hasPerm = await chrome.permissions.contains({ origins: [pattern] });
     if (!hasPerm) {

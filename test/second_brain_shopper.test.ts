@@ -115,8 +115,11 @@ describe('Second Brain Shopper — allegro_cart', () => {
     `;
 
     const checkedOnly = extractAllegroCartFromHtml(cartHtml, 'https://allegro.pl/koszyk');
-    expect(checkedOnly).toHaveLength(1);
-    expect(checkedOnly[0]).toMatchObject({
+    expect(checkedOnly.usingCheckedOnly).toBe(true);
+    expect(checkedOnly.checkedCount).toBe(1);
+    expect(checkedOnly.totalInCart).toBe(2);
+    expect(checkedOnly.items).toHaveLength(1);
+    expect(checkedOnly.items[0]).toMatchObject({
       url: 'https://allegro.pl/oferta/dresy-adidas-m-111',
       title: 'Spodnie dresowe Adidas M czarne',
       price_pln: 189.5,
@@ -142,10 +145,59 @@ describe('Second Brain Shopper — allegro_cart', () => {
       </body></html>
     `;
     const all = extractAllegroCartFromHtml(cartHtml, 'https://allegro.pl/koszyk');
-    expect(all).toHaveLength(2);
-    expect(all.map((i) => i.url)).toEqual([
+    expect(all.usingCheckedOnly).toBe(false);
+    expect(all.checkedCount).toBe(0);
+    expect(all.totalInCart).toBe(2);
+    expect(all.items).toHaveLength(2);
+    expect(all.items.map((i) => i.url)).toEqual([
       'https://allegro.pl/oferta/spodnie-1',
       'https://allegro.pl/oferta/spodnie-2',
     ]);
+  });
+
+  it('matches live Allegro cart DOM (allegro.cart.view + offer-title-* + 6-level div wrapper) and ignores cross-sell', () => {
+    const liveCartHtml = `
+      <html><body>
+        <div data-box-name="allegro.cart.view">
+          <div>
+            <div><a href="/uzytkownik/SklepSportowy">SklepSportowy</a></div>
+            <div>
+              <div><input type="checkbox" data-sb-checked="1" /></div>
+              <div><div><div><div><div><div>
+                <a href="https://allegro.pl/oferta/spodnie-dresowe-11980569883"></a>
+                <a id="offer-title-11980569883" href="https://allegro.pl/oferta/spodnie-dresowe-11980569883?bi_s=cart">Spodnie dresowe Adidas M czarne</a>
+                <span>Rozmiar: M</span>
+                <span>179,90 zł</span>
+                <span>89,95 zł/szt.</span>
+              </div></div></div></div></div></div>
+            </div>
+            <div>
+              <div><input type="checkbox" data-sb-checked="0" /></div>
+              <div><div><div><div><div><div>
+                <a href="https://allegro.pl/oferta/inne-spodnie-99999999999"></a>
+                <a id="offer-title-99999999999" href="https://allegro.pl/oferta/inne-spodnie-99999999999">Inne spodnie niezaznaczone</a>
+                <span>219,00 zł</span>
+              </div></div></div></div></div></div>
+            </div>
+          </div>
+        </div>
+        <div data-box-name="cart.cross-sell.offers">
+          <a id="offer-title-77777777777" href="https://allegro.pl/oferta/przyneta-77777777777">Przynęta cross-sell</a>
+        </div>
+      </body></html>
+    `;
+    const res = extractAllegroCartFromHtml(liveCartHtml, 'https://allegro.pl/koszyk');
+    expect(res.usingCheckedOnly).toBe(true);
+    expect(res.checkedCount).toBe(1);
+    expect(res.totalInCart).toBe(2);
+    expect(res.items).toHaveLength(1);
+    expect(res.items[0]).toMatchObject({
+      url: 'https://allegro.pl/oferta/spodnie-dresowe-11980569883',
+      title: 'Spodnie dresowe Adidas M czarne',
+      price_pln: 179.9,
+      selected_variant: 'M',
+      seller: 'SklepSportowy',
+      checked: true,
+    });
   });
 });

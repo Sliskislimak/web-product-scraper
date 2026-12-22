@@ -14,20 +14,32 @@ if (!window.__sbShopperLoaded) {
   chrome.runtime.onMessage.addListener((msg: { type?: string; selectedVariant?: string | null }, _sender, sendResponse) => {
     if (msg?.type === 'inspect-tab') {
       const isCart = isAllegroCartUrl(location.href);
-      const cartItems = isCart ? extractAllegroCartFromDocument(document, location.href) : [];
+      const cartRes = isCart
+        ? extractAllegroCartFromDocument(document, location.href)
+        : { items: [], totalInCart: 0, checkedCount: 0, usingCheckedOnly: false };
       sendResponse({
         url: location.href,
         title: document.title,
         isAllegroCart: isCart,
-        cartCount: cartItems.length,
+        cartCount: cartRes.items.length,
+        totalInCart: cartRes.totalInCart,
+        checkedCount: cartRes.checkedCount,
+        usingCheckedOnly: cartRes.usingCheckedOnly,
       });
       return false;
     }
 
     if (msg?.type === 'extract-cart') {
       try {
-        const items = extractAllegroCartFromDocument(document, location.href);
-        sendResponse({ ok: true, items, url: location.href });
+        const cartRes = extractAllegroCartFromDocument(document, location.href);
+        sendResponse({
+          ok: true,
+          items: cartRes.items,
+          totalInCart: cartRes.totalInCart,
+          checkedCount: cartRes.checkedCount,
+          usingCheckedOnly: cartRes.usingCheckedOnly,
+          url: location.href,
+        });
       } catch (err) {
         sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) });
       }
