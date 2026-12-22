@@ -111,6 +111,16 @@ chrome.runtime.onInstalled.addListener(() => {
 });
 
 // ---- Tab extraction helpers ----
+function originPatternForUrl(rawUrl: string): string | null {
+  try {
+    const u = new URL(rawUrl);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+    return `${u.origin}/*`;
+  } catch {
+    return null;
+  }
+}
+
 async function askTab<T>(tabId: number, msg: Record<string, unknown>): Promise<T> {
   await chrome.scripting.executeScript({ target: { tabId }, files: ['dist/content.js'] });
   const res = (await chrome.tabs.sendMessage(tabId, msg)) as T | undefined;
@@ -432,16 +442,31 @@ chrome.runtime.onMessage.addListener((msg: any, _sender, sendResponse) => {
       case 'shop-inspect-tab': {
         const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
         if (!tab?.id || !tab.url || !/^https?:/i.test(tab.url)) {
-          sendResponse({ ok: true, tabId: tab?.id ?? null, url: tab?.url ?? '', isAllegroCart: false, cartCount: 0 });
+          sendResponse({ ok: true, tabId: tab?.id ?? null, url: tab?.url ?? '', isAllegroCart: false, cartCount: 0, needsPermission: false });
+          return;
+        }
+        const pattern = originPatternForUrl(tab.url);
+        const hasPerm = pattern ? await chrome.permissions.contains({ origins: [pattern] }) : false;
+        if (!hasPerm) {
+          sendResponse({
+            ok: true,
+            tabId: tab.id,
+            url: tab.url,
+            title: tab.title || '',
+            isAllegroCart: false,
+            cartCount: 0,
+            needsPermission: true,
+            originPattern: pattern,
+          });
           return;
         }
         try {
           const info = await askTab<{ url: string; title: string; isAllegroCart: boolean; cartCount: number }>(tab.id, {
             type: 'inspect-tab',
           });
-          sendResponse({ ok: true, tabId: tab.id, ...info });
+          sendResponse({ ok: true, tabId: tab.id, needsPermission: false, ...info });
         } catch {
-          sendResponse({ ok: true, tabId: tab.id, url: tab.url, title: tab.title || '', isAllegroCart: false, cartCount: 0 });
+          sendResponse({ ok: true, tabId: tab.id, url: tab.url, title: tab.title || '', isAllegroCart: false, cartCount: 0, needsPermission: false });
         }
         return;
       }

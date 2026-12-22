@@ -13,6 +13,7 @@ let activeCategory = 'ubrania';
 let activeTabId: number | null = null;
 let activeTabTitle = '';
 let activeTabHost = '';
+let pendingOriginPattern: string | null = null;
 let profiles: SavedProfile[] = [];
 let lastBatchResult: Record<string, any> | null = null;
 let currentSettings: { secondBrainUrl: string; openWebuiUrl: string; openWebuiFolderId: string } = {
@@ -139,6 +140,16 @@ $('saveProfileChk').addEventListener('change', () => {
 });
 
 // ---- Inspect Active Tab (Cart vs Single Offer) ----
+function originPatternForTabUrl(rawUrl: string): string | null {
+  try {
+    const u = new URL(rawUrl);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+    return `${u.origin}/*`;
+  } catch {
+    return null;
+  }
+}
+
 async function inspectActiveTab(): Promise<void> {
   const res = await askBg<{
     ok: boolean;
@@ -147,19 +158,28 @@ async function inspectActiveTab(): Promise<void> {
     title?: string;
     isAllegroCart?: boolean;
     cartCount?: number;
+    needsPermission?: boolean;
+    originPattern?: string | null;
   }>({ type: 'shop-inspect-tab' });
 
   activeTabId = res?.tabId ?? null;
   activeTabTitle = res?.title || '';
+  pendingOriginPattern = res?.needsPermission ? (res.originPattern ?? originPatternForTabUrl(res.url || '')) : null;
   try {
     activeTabHost = res?.url ? new URL(res.url).hostname : '';
   } catch {
     activeTabHost = '';
   }
 
+  $('btnGrantSiteAccess').classList.toggle('hidden', !pendingOriginPattern);
+
   const sel = $('scopeSelect') as HTMLSelectElement;
   const cartOpt = sel.querySelector('option[value="cart"]') as HTMLOptionElement | null;
-  if (res?.isAllegroCart) {
+  if (pendingOriginPattern) {
+    if (cartOpt) cartOpt.textContent = 'Cały koszyk Allegro';
+    sel.value = 'single';
+    $('scopeBadge').textContent = `Brak zgody: ${activeTabHost || 'ta strona'}`;
+  } else if (res?.isAllegroCart) {
     if (cartOpt) cartOpt.textContent = `Cały koszyk Allegro (${res.cartCount ?? 0} wykrytych)`;
     sel.value = 'cart';
     $('scopeBadge').textContent = `Koszyk Allegro · ${res.cartCount ?? 0} poz.`;
@@ -169,6 +189,18 @@ async function inspectActiveTab(): Promise<void> {
     $('scopeBadge').textContent = activeTabHost || 'Bieżąca karta';
   }
 }
+
+$('btnGrantSiteAccess').addEventListener('click', async () => {
+  if (!pendingOriginPattern) return;
+  const granted = await chrome.permissions.request({ origins: [pendingOriginPattern] }).catch(() => false);
+  if (granted) {
+    pendingOriginPattern = null;
+    await inspectActiveTab();
+    $('runNotice').textContent = '';
+  } else {
+    $('runNotice').textContent = 'Odmówiono dostępu do tej strony.';
+  }
+});
 
 $('btnRefreshTab').addEventListener('click', () => {
   void inspectActiveTab();
@@ -387,6 +419,18 @@ function stopPolling(): void {
 }
 
 $('btnRun').addEventListener('click', async () => {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const pattern = pendingOriginPattern || (tab?.url ? originPatternForTabUrl(tab.url) : null);
+  if (pattern) {
+    const hasPerm = await chrome.permissions.contains({ origins: [pattern] });
+    if (!hasPerm) {
+      const granted = await chrome.permissions.request({ origins: [pattern] }).catch(() => false);
+      if (!granted) {
+        $('runNotice').textContent = `Brak zgody na odczyt strony (${pattern}).`;
+        return;
+      }
+    }
+  }
   await inspectActiveTab();
   if (activeTabId === null) {
     $('runNotice').textContent = 'Brak aktywnej karty sklepu.';

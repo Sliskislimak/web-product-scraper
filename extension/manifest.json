@@ -24,15 +24,16 @@
     "clipboardWrite"
   ],
   "host_permissions": [
+    "https://allegro.pl/*",
+    "https://*.allegro.pl/*",
+    "https://allegrolokalnie.pl/*",
+    "https://*.ts.net/*",
     "http://127.0.0.1/*",
     "http://localhost/*"
   ],
   "optional_host_permissions": [
-    "http://127.0.0.1/*",
-    "http://localhost/*",
-    "https://*.ts.net/*",
-    "https://*.allegro.pl/*",
-    "https://*/*"
+    "https://*/*",
+    "http://*/*"
   ],
   "options_ui": {
     "page": "options.html",
