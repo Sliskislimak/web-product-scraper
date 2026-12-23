@@ -21,6 +21,7 @@ export interface IngestOfferPayload {
   free_return: boolean | null;
   attributes: Record<string, string>;
   raw_description: string;
+  image_urls: string[];
 }
 
 export interface BatchIngestPayload {
@@ -46,7 +47,7 @@ export class SecondBrainClient {
     this.token = String(token || '').trim();
   }
 
-  private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  private async request<T>(path: string, init: RequestInit = {}, timeoutMs = 25_000): Promise<T> {
     if (!this.baseUrl) {
       throw new Error('Nie skonfigurowano adresu Unified Second Brain (Otwórz Opcje).');
     }
@@ -61,7 +62,7 @@ export class SecondBrainClient {
     const res = await fetch(`${this.baseUrl}${path}`, {
       ...init,
       headers,
-      signal: AbortSignal.timeout(25_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const text = await res.text();
     let data: any = null;
@@ -100,5 +101,16 @@ export class SecondBrainClient {
       method: 'POST',
       body: JSON.stringify(payload),
     });
+  }
+
+  async scanBatchImages(batchId: number, mode: 'ocr_only' | 'ocr_then_vision'): Promise<Record<string, any>> {
+    return this.request(
+      `/api/shop/batches/${batchId}/scan-images`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ mode }),
+      },
+      120_000,
+    );
   }
 }

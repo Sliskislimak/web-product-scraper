@@ -78,6 +78,51 @@ describe('Second Brain Shopper — specs_extractor', () => {
     const blocked2 = await extractProductSpecs('https://allegro.pl/oferta/test-2', emptyShell);
     expect(blocked2.is_blocked_captcha).toBe(true);
   });
+
+  it('extracts and normalizes gallery image_urls (/s128 -> /s1024), skips icons/cross-sell, and maps itemCondition', async () => {
+    const html = `
+      <!doctype html>
+      <html>
+      <head>
+        <title>Dresy vintage - Allegro.pl</title>
+        <script type="application/ld+json">
+          {
+            "@context": "https://schema.org",
+            "@type": "Product",
+            "name": "Dresy Adidas Vintage",
+            "image": [
+              "https://a.allegroimg.com/s128/11a1b2/img1.jpg",
+              "https://a.allegroimg.com/s512/11a1b2/img2.jpg"
+            ],
+            "offers": {
+              "@type": "Offer",
+              "price": "149.00",
+              "priceCurrency": "PLN",
+              "itemCondition": "https://schema.org/UsedCondition"
+            }
+          }
+        </script>
+      </head>
+      <body>
+        <div data-box-name="gallery">
+          <img src="https://a.allegroimg.com/s256/11a1b2/img1.jpg" />
+          <img src="https://a.allegroimg.com/s128/11a1b2/img3.jpg" />
+          <img src="https://a.allegroimg.com/s128/smart-logo.png" />
+        </div>
+        <div data-box-name="cart.cross-sell">
+          <img src="https://a.allegroimg.com/s1024/11a1b2/crosssell.jpg" />
+        </div>
+      </body>
+      </html>
+    `;
+    const res = await extractProductSpecs('https://allegro.pl/oferta/dresy-vintage-123', html);
+    expect(res.attributes['Stan']).toBe('Używany');
+    expect(res.image_urls).toEqual([
+      'https://a.allegroimg.com/s1024/11a1b2/img1.jpg',
+      'https://a.allegroimg.com/s1024/11a1b2/img2.jpg',
+      'https://a.allegroimg.com/s1024/11a1b2/img3.jpg',
+    ]);
+  });
 });
 
 describe('Second Brain Shopper — allegro_cart', () => {

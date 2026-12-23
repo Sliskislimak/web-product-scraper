@@ -202,6 +202,15 @@
         <div><b>C: Sito → Open WebUI (:8448)</b><div class="muted">Otwiera folder Zakupy z gotowym promptem + MCP</div></div>
       </label>
 
+      <div style="margin-top:8px;">
+        <label class="muted" for="imageScanMode" style="display:block; margin-bottom:4px;">Skan zdjęć metek / miarki (opcjonalnie)</label>
+        <select id="imageScanMode">
+          <option value="none" selected>Bez skanu zdjęć (0 tok — najszybciej)</option>
+          <option value="ocr_only">🏷️ Skanuj metki lokalnie (OCR CPU — 0 tokenów)</option>
+          <option value="ocr_then_vision">👁️ Metki + miarka i wady (OCR 0-tok → darmowe Vision)</option>
+        </select>
+      </div>
+
       <div style="display:flex; gap:6px; margin-top:8px;">
         <button type="button" class="btn" id="btnRun" style="flex:1;">▶ Uruchom</button>
         <button type="button" class="btn danger hidden" id="btnStop">⏹ Przerwij</button>
@@ -237,7 +246,7 @@
       <button type="button" class="btn secondary" id="btnOwuiRefresh">🔄 Odśwież</button>
       <button type="button" class="btn secondary" id="btnOwuiNewTab">↗ Otwórz w nowej karcie</button>
     </div>
-    <iframe id="owuiFrame" title="Open WebUI"></iframe>
+    <iframe id="owuiFrame" title="Open WebUI" allow="clipboard-read; clipboard-write"></iframe>
   </div>
 
   <script src="dist/sidepanel.js"></script>

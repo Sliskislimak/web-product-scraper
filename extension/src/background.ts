@@ -51,6 +51,7 @@ export interface RunStartContext {
   new_profile_text: string | null;
   new_profile_name: string | null;
   save_new_profile: boolean;
+  image_scan_mode?: 'none' | 'ocr_only' | 'ocr_then_vision';
 }
 
 let runState: RunState = {
@@ -216,6 +217,7 @@ function mergeSeedAndSpecs(seed: CartOfferSeed, specs: ExtractedOfferSpecs): Ing
     free_return: specs.free_return,
     attributes: specs.attributes || {},
     raw_description: specs.raw_description || '',
+    image_urls: specs.image_urls || [],
   };
 }
 
@@ -236,6 +238,20 @@ async function submitCollectedBatch(ctx: RunStartContext, items: IngestOfferPayl
     items,
   };
   const res = await client.ingestBatch(payload);
+  if (ctx.image_scan_mode && ctx.image_scan_mode !== 'none' && res?.batch_id) {
+    runState.message =
+      ctx.image_scan_mode === 'ocr_only'
+        ? 'Skanowanie metek lokalnie (OCR CPU — 0 tokenów)...'
+        : 'Skanowanie metek i miarki (OCR → darmowe Vision)...';
+    try {
+      const scanRes = await client.scanBatchImages(Number(res.batch_id), ctx.image_scan_mode);
+      if (scanRes?.open_webui_prompt) res.open_webui_prompt = scanRes.open_webui_prompt;
+      if (scanRes?.antigravity_mission_md) res.antigravity_mission_md = scanRes.antigravity_mission_md;
+      res.image_scan_summary = scanRes;
+    } catch (err) {
+      res.image_scan_error = err instanceof Error ? err.message : String(err);
+    }
+  }
   runState.lastResult = res;
   await chrome.storage.local.set({ [LAST_RESULT_KEY]: res }).catch(() => undefined);
   return res;
@@ -282,6 +298,7 @@ async function executeRunQueue(ctx: RunStartContext, resuming: boolean): Promise
         free_return: resp.specs.free_return,
         attributes: resp.specs.attributes,
         raw_description: resp.specs.raw_description,
+        image_urls: resp.specs.image_urls || [],
       };
       runState.collectedItems = [item];
       runState.done = 1;
@@ -355,6 +372,7 @@ async function executeRunQueue(ctx: RunStartContext, resuming: boolean): Promise
             free_return: null,
             attributes: {},
             raw_description: `Błąd pobrania strony oferty: ${err instanceof Error ? err.message : String(err)}`,
+            image_urls: [],
           });
           runState.remainingSeeds.shift();
           runState.done++;

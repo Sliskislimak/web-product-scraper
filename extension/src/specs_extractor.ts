@@ -15,6 +15,7 @@ export interface ExtractedOfferSpecs {
   free_return: boolean | null;
   attributes: Record<string, string>;
   raw_description: string;
+  image_urls: string[];
   is_blocked_captcha: boolean;
   block_reason: string | null;
 }
@@ -72,12 +73,39 @@ function addAttr(attrs: Record<string, string>, rawKey: unknown, rawVal: unknown
   }
 }
 
-function extractFromJsonLd($: CheerioAPI, attrs: Record<string, string>): {
+function mapSchemaCondition(raw: unknown): string | null {
+  const s = cleanText(raw).toLowerCase();
+  if (!s) return null;
+  if (s.includes('newcondition')) return 'Nowy';
+  if (s.includes('usedcondition')) return 'Używany';
+  if (s.includes('refurbishedcondition')) return 'Powystawowy';
+  if (s.includes('damagedcondition')) return 'Uszkodzony';
+  return null;
+}
+
+function normalizeImageUrlCandidate(raw: unknown, baseUrl: string): string | null {
+  const s = cleanText(raw);
+  if (!s || /^data:/i.test(s) || /\.svg(?:$|[?#])/i.test(s)) return null;
+  if (/(?:smart|logo|icon|badge|avatar|banner|sprite|pixel|1x1|placeholder)/i.test(s)) return null;
+  try {
+    const abs = new URL(s, baseUrl);
+    if (abs.protocol !== 'https:') return null;
+    if (/allegroimg\.com$/i.test(abs.hostname)) {
+      abs.pathname = abs.pathname.replace(/\/s(?:64|128|144|256|360|512|720)\//i, '/s1024/');
+    }
+    return abs.toString();
+  } catch {
+    return null;
+  }
+}
+
+function extractFromJsonLd($: CheerioAPI, attrs: Record<string, string>, baseUrl: string): {
   title: string | null;
   price: number | null;
   currency: string | null;
   seller: string | null;
   description: string | null;
+  images: string[];
 } {
   const nodes = extractJsonLd($);
   const products = [...findJsonLdProducts(nodes), ...findJsonLdGroups(nodes)];
@@ -86,16 +114,38 @@ function extractFromJsonLd($: CheerioAPI, attrs: Record<string, string>): {
   let currency: string | null = null;
   let seller: string | null = null;
   let description: string | null = null;
+  const images: string[] = [];
+  const seenImg = new Set<string>();
+
+  const pushImg = (raw: unknown): void => {
+    if (typeof raw === 'string') {
+      const norm = normalizeImageUrlCandidate(raw, baseUrl);
+      if (norm && !seenImg.has(norm)) {
+        seenImg.add(norm);
+        images.push(norm);
+      }
+    } else if (Array.isArray(raw)) {
+      for (const item of raw) pushImg(item);
+    } else if (raw && typeof raw === 'object') {
+      const rec = raw as Record<string, unknown>;
+      pushImg(rec.url ?? rec.contentUrl);
+    }
+  };
 
   for (const p of products) {
     if (!title && typeof p.name === 'string') title = cleanText(p.name);
     if (!description && typeof p.description === 'string') description = cleanText(p.description);
     if (typeof p.sku === 'string') addAttr(attrs, 'SKU', p.sku);
     if (typeof p.mpn === 'string') addAttr(attrs, 'Kod producenta', p.mpn);
+    if (typeof p.model === 'string') addAttr(attrs, 'Model', p.model);
     if (typeof p.gtin13 === 'string') addAttr(attrs, 'EAN', p.gtin13);
     if (typeof p.color === 'string') addAttr(attrs, 'Kolor', p.color);
     if (typeof p.size === 'string') addAttr(attrs, 'Rozmiar', p.size);
-    if (typeof p.material === 'string') addAttr(attrs, 'Materiał', p.material);
+    if (typeof p.material === 'string') addAttr(attrs, 'Materiał dominujący', p.material);
+    pushImg(p.image);
+
+    const pCond = mapSchemaCondition(p.itemCondition);
+    if (pCond) addAttr(attrs, 'Stan', pCond);
 
     const brand = p.brand as Record<string, unknown> | string | undefined;
     if (typeof brand === 'string') addAttr(attrs, 'Marka', brand);
@@ -117,9 +167,46 @@ function extractFromJsonLd($: CheerioAPI, attrs: Record<string, string>): {
       if (!currency && typeof o.priceCurrency === 'string') currency = cleanText(o.priceCurrency).toUpperCase();
       const sObj = o.seller as Record<string, unknown> | undefined;
       if (!seller && sObj && typeof sObj.name === 'string') seller = cleanText(sObj.name);
+      const oCond = mapSchemaCondition(o.itemCondition);
+      if (oCond) addAttr(attrs, 'Stan', oCond);
     }
   }
-  return { title, price, currency, seller, description };
+  return { title, price, currency, seller, description, images };
+}
+
+function extractGalleryImages($: CheerioAPI, baseUrl: string, seedImages: string[]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const add = (raw: unknown): void => {
+    if (out.length >= 12) return;
+    const norm = normalizeImageUrlCandidate(raw, baseUrl);
+    if (norm && !seen.has(norm)) {
+      seen.add(norm);
+      out.push(norm);
+    }
+  };
+  for (const s of seedImages) add(s);
+
+  const excluded =
+    'header, nav, footer, [data-box-name*="cross-sell" i], [data-box-name*="carousel" i], [data-box-name*="recommend" i], [data-box-name*="seller" i], [class*="avatar" i], [class*="logo" i], [class*="banner" i]';
+  const gallerySelectors = [
+    '[data-box-name*="gallery" i] img',
+    '[data-testid*="gallery" i] img',
+    'main img[src*="allegroimg.com"]',
+    'img[src*="allegroimg.com"]',
+  ];
+  for (const sel of gallerySelectors) {
+    $(sel).each((_, el) => {
+      if (out.length >= 12) return;
+      const $el = $(el);
+      if ($el.closest(excluded).length > 0) return;
+      const w = Number($el.attr('width') || 0);
+      const h = Number($el.attr('height') || 0);
+      if ((w > 0 && w < 80) || (h > 0 && h < 80)) return;
+      add($el.attr('data-src') || $el.attr('src'));
+    });
+  }
+  return out.slice(0, 12);
 }
 
 function extractParameterTables($: CheerioAPI, attrs: Record<string, string>): void {
@@ -205,8 +292,9 @@ export async function extractProductSpecs(
   const $ = cheerio.load(html);
   const attrs: Record<string, string> = {};
 
-  const jld = extractFromJsonLd($, attrs);
+  const jld = extractFromJsonLd($, attrs, url);
   extractParameterTables($, attrs);
+  const image_urls = extractGalleryImages($, url, jld.images);
 
   // Also run upstream extractProduct as an auxiliary source (OpenGraph / microdata / adapters)
   let upstreamTitle: string | null = null;
@@ -271,6 +359,7 @@ export async function extractProductSpecs(
     free_return,
     attributes: attrs,
     raw_description,
+    image_urls,
     is_blocked_captcha: block.blocked,
     block_reason: block.reason,
   };

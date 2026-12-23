@@ -484,6 +484,10 @@ $('btnRun').addEventListener('click', async () => {
     new_profile_text: profText || null,
     new_profile_name: newName || null,
     save_new_profile: saveNew,
+    image_scan_mode: (($('imageScanMode') as HTMLSelectElement)?.value || 'none') as
+      | 'none'
+      | 'ocr_only'
+      | 'ocr_then_vision',
   };
 
   $('runNotice').textContent = 'Uruchamianie...';
